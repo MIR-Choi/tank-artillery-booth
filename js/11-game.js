@@ -123,7 +123,8 @@ function startMatch(mode) {
   themeIndex = 0;
   shuffleThemes();
   roundHistory = [];
-  firstTurnTeam = "blue";
+  // 둘이 하기: 첫 라운드는 누가 먼저 쏠지 랜덤 (혼자 하기는 늘 내가 먼저)
+  firstTurnTeam = mode === "pvp" && Math.random() < 0.5 ? "red" : "blue";
   pveCleared = false;
   pveHP = PVE.playerHP;
   pveHealed = 0;
