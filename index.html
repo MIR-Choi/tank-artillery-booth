@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>탱크 포격전</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<!-- 코드 오류를 화면에 보여 주는 상자 (다른 코드보다 먼저) -->
+<script src="js/00-error-box.js"></script>
+</head>
+<body>
+<div id="screen">
+  <canvas id="game" width="1280" height="720"></canvas>
+</div>
+
+<!--
+  탱크 포격전 (턴제 포격 게임)
+   - 두 사람이 번갈아 가며 각도와 힘을 정해서 포탄을 쏜다
+   - 바람이 포탄을 밀고, 포탄이 떨어진 곳은 땅이 파인다
+   - 혼자 하기: 컴퓨터 탱크를 상대로 4라운드 버티기
+   - 둘이 하기: 5판 3선승
+
+  파일 순서가 중요해요 (앞 파일에서 만든 값을 뒤 파일이 씀).
+  숫자와 조작 키를 바꾸려면 js/01-config.js 만 고치면 돼요.
+-->
+<script src="js/01-config.js"></script>
+<script src="js/02-screen.js"></script>
+<script src="js/03-input.js"></script>
+<script src="js/04-terrain.js"></script>
+<script src="js/05-tank.js"></script>
+<script src="js/06-shell.js"></script>
+<script src="js/07-sound.js"></script>
+<script src="js/08-effects.js"></script>
+<script src="js/09-camera.js"></script>
+<script src="js/10-ai.js"></script>
+<script src="js/11-game.js"></script>
+<script src="js/12-draw-world.js"></script>
+<script src="js/13-draw-screens.js"></script>
+<script src="js/15-events.js"></script>
+<script src="js/14-main.js"></script>
+</body>
+</html>
