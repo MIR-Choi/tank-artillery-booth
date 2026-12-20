@@ -388,6 +388,7 @@ function drawPlayScene() {
   beginWorld();
   drawTerrain(theme);
   drawCrates();
+  drawFieldWorld();
   const aiming = state === "play" && phase === "aim" ? turnTank : null;
   if (aiming !== null && aiming.ai === null) {
     drawLastShot(aiming);
@@ -411,6 +412,7 @@ function drawPlayScene() {
   drawHUD();
   drawAimPanel();
   drawSuddenDeathBanner();
+  drawFieldBanner();
 }
 
 // 작은 영문 머리말 + 큰 제목 + 설명 (가운데). 라운드·결과 화면에서 같이 씀

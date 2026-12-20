@@ -110,6 +110,9 @@ function setState(s) {
     demoShell = null;
     crates = [];
     twist = null;
+    fieldEvent = null;
+    vortex = null;
+    portals = null;
     suddenDeath = false;
   }
 }
@@ -210,6 +213,7 @@ function startTurn(t) {
   aimCameraAtAll();
   soundTurn();
   eventsOnTurn();                      // 보급 상자, 서든 데스
+  if (startFieldEvent()) return;       // 필드 이벤트가 일어나면 끝난 뒤에 조준 시작
   if (t.ai !== null) startAITurn(t);
 }
 
@@ -418,6 +422,11 @@ function updateTitle(dt) {
 
 function updatePlay(dt) {
   phaseTime = phaseTime + dt;
+
+  if (phase === "event") {             // 필드 이벤트 구경 중 (아무도 못 움직임)
+    updateFieldEvent(dt);
+    return;
+  }
 
   if (phase === "aim") {
     const t = turnTank;

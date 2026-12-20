@@ -110,6 +110,30 @@ const EVENTS = {
   suddenDeathDamage: 1.5  // 서든 데스 동안 데미지 배수
 };
 
+// ----- 필드 이벤트 (js/16-field.js): 차례가 시작될 때 가끔 전장에 일어나는 일 (두 모드 모두) -----
+const FIELD = {
+  firstTurn: 4,           // 라운드의 이 차례부터 일어날 수 있음
+  chance: 0.3,            // 차례마다 일어날 확률 (0이면 끔)
+  gap: 3,                 // 한 번 일어나면 적어도 이만큼 차례가 지나야 다시
+  events: [               // 종류와 나올 확률 비율
+    { kind: "meteor", weight: 3 },     // 운석 소나기
+    { kind: "lightning", weight: 3 },  // 낙뢰
+    { kind: "quake", weight: 2 },      // 지진
+    { kind: "vortex", weight: 2 },     // 중력 소용돌이
+    { kind: "portal", weight: 2 }      // 포탈
+  ],
+  meteorCount: [3, 5],    // 운석 개수 (최소, 최대)
+  meteorRadius: 0.75,     // 운석 폭발 크기 (기본 폭발에 곱함)
+  meteorDamage: 0.45,     // 운석 데미지 (기본 데미지에 곱함. 0.45면 최대 약 20)
+  lightningCount: 2,      // 번개 개수
+  lightningRadius: 0.5,
+  lightningDamage: 0.4,
+  quakeHeight: 45,        // 지진으로 땅이 오르내리는 정도 (픽셀)
+  vortexTurns: 4,         // 중력 소용돌이가 남아 있는 차례 수
+  vortexPower: 9000000,   // 소용돌이가 끌어당기는 힘
+  portalTurns: 4          // 포탈이 남아 있는 차례 수
+};
+
 // 둘이 하기 라운드 특별 규칙 (바로 전 라운드와 같은 건 안 나옴)
 //   gravity: 중력 배수, wind: 바람 배수, blast: 폭발 크기 배수, ammo: 특수탄 개수 배수, crates: 보급 상자 자주
 const TWISTS = [

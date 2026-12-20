@@ -113,6 +113,11 @@ function soundStreak(n) {
   tone(base * 1.5, 0.16, "square", 0.08, null, 0.08);
 }
 
+// 필드 이벤트 시작 (삐-삐- 경보)
+function soundFieldAlarm()      { tone(880, 0.12, "square", 0.07); tone(660, 0.12, "square", 0.07, null, 0.16); tone(880, 0.12, "square", 0.07, null, 0.32); }
+// 번개 (콰직 + 우르릉)
+function soundThunder()         { noise(0.25, 0.8, 4000, "highpass"); noise(1.2, 0.6, 300); tone(60, 1.0, "sine", 0.4, 30); }
+
 // 보스 등장 경고음 (위잉- 위잉-)
 function soundSiren() {
   for (let i = 0; i < 3; i++) {

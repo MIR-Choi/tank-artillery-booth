@@ -785,15 +785,43 @@ function drawGuide(t) {
   const m = tankMuzzle(t);
   const a = barrelAngle(t);
   const speed = CONFIG.shotSpeedMax * power / 100;
-  const vx = Math.cos(a) * speed;
-  const vy = -Math.sin(a) * speed;
+  let vx = Math.cos(a) * speed;
+  let vy = -Math.sin(a) * speed;
+  let x = m.x, y = m.y;
   const windX = CONFIG.guideWind ? wind : 0;
+  const g = gravityNow();
   const dots = Math.max(8, Math.round(CONFIG.guideTime * 26));     // 길이에 맞춰 점 개수
+  const sub = 4;                                                    // 점 사이를 몇 번 나눠 계산할지
+  const h = CONFIG.guideTime / dots / sub;
+  let cool = 0;
   ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
   for (let i = 1; i <= dots; i++) {
-    const tt = CONFIG.guideTime * i / dots;
-    const x = m.x + vx * tt + 0.5 * windX * tt * tt;
-    const y = m.y + vy * tt + 0.5 * gravityNow() * tt * tt;
+    // 포탄과 같은 방법으로 조금씩 움직여 봄 (중력 소용돌이로 휘는 것까지)
+    let swallowed = false;
+    for (let k = 0; k < sub; k++) {
+      vx = vx + windX * h;
+      vy = vy + g * h;
+      if (vortex !== null) {
+        if (computePull(x, y)) swallowed = true;
+        vx = vx + pullX * h;
+        vy = vy + pullY * h;
+      }
+      x = x + vx * h;
+      y = y + vy * h;
+      if (portals !== null) {                                       // 포탈을 지나면 반대쪽에서 이어서
+        if (cool > 0) cool = cool - h;
+        else {
+          const p = portalHit(x, y);
+          if (p !== 0) {
+            const to = p === 1 ? portals.b : portals.a;
+            x = to.x;
+            y = to.y;
+            cool = PORTAL_COOL;
+          }
+        }
+      }
+    }
+    if (swallowed) break;
     if (y > groundY(x) && x >= 0 && x <= WORLD_W) break;           // 땅에 닿으면 거기까지만
     ctx.globalAlpha = 0.95 - 0.75 * i / dots;
     ctx.beginPath();
@@ -812,8 +840,15 @@ function drawLastShot(t) {
   ctx.setLineDash([8, 10]);
   ctx.beginPath();
   ctx.moveTo(path[0].x, path[0].y);
-  for (let i = 2; i < path.length; i += 2) ctx.lineTo(path[i].x, path[i].y);
-  ctx.lineTo(path[path.length - 1].x, path[path.length - 1].y);
+  for (let i = 1; i < path.length; i++) {
+    const p = path[i];
+    if (p.br) {                                                     // 포탈로 순간이동한 곳: 선을 끊음
+      i = i + 1;
+      if (i < path.length) ctx.moveTo(path[i].x, path[i].y);
+      continue;
+    }
+    if (i % 2 === 0 || i === path.length - 1) ctx.lineTo(p.x, p.y);
+  }
   ctx.stroke();
   ctx.setLineDash([]);
   const h = t.lastHit;

@@ -49,6 +49,7 @@ function resetEvents() {
   suddenDeathTime = 0;
   crates = [];
   turnsSinceCrate = 0;
+  resetField();
 }
 
 // 차례가 시작될 때마다
@@ -211,6 +212,8 @@ function eventsOnVolleyEnd(t, hit) {
 function updateEvents(dt) {
   if (suddenDeath) suddenDeathTime = suddenDeathTime + dt;
   updateCrates(dt);
+  updateVortex(dt);
+  updatePortals(dt);
 }
 
 // ----------------------------------------------------------------
@@ -273,6 +276,14 @@ function drawCrates() {
 function drawEventTags(cx, y) {
   const parts = [];
   if (twist !== null) parts.push({ text: twist.name, color: ACCENT });
+  if (vortex !== null && !vortex.fading) {
+    const left = Math.max(1, vortex.until - turnCount + 1);
+    parts.push({ text: "중력 소용돌이  " + left + "차례", color: "#c39bff" });
+  }
+  if (portals !== null && !portals.fading) {
+    const left = Math.max(1, portals.until - turnCount + 1);
+    parts.push({ text: "포탈  " + left + "차례", color: "#5ce1e6" });
+  }
   if (suddenDeath) {
     const blink = 0.65 + 0.35 * Math.sin(performance.now() / 180);
     parts.push({ text: "서든 데스  데미지 ×" + EVENTS.suddenDeathDamage, color: "rgba(255, 138, 128, " + blink + ")" });

@@ -24,11 +24,29 @@ function simulateMiss(t, angleDeg, power, facing, target) {
   const ty = tankCenterY(target);
   const hitR = tankHitRadius(target);
   const h = 1 / 120;
+  let cool = 0;                                   // 포탈에서 나온 직후
   for (let i = 0; i < 120 * 8; i++) {
     vx = vx + wind * h;
     vy = vy + gravityNow() * h;
+    if (vortex !== null) {
+      if (computePull(x, y)) return 99999;
+      vx = vx + pullX * h;
+      vy = vy + pullY * h;
+    }
     x = x + vx * h;
     y = y + vy * h;
+    if (portals !== null) {
+      if (cool > 0) cool = cool - h;
+      else {
+        const p = portalHit(x, y);
+        if (p !== 0) {
+          const to = p === 1 ? portals.b : portals.a;
+          x = to.x;
+          y = to.y;
+          cool = PORTAL_COOL;
+        }
+      }
+    }
     if (x < -60 || x > WORLD_W + 60) return 99999;
     const dx = x - tx;
     const dy = y - ty;

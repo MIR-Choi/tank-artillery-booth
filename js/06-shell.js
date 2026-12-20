@@ -112,9 +112,24 @@ function updateShell(s, dt) {
   for (let i = 0; i < steps; i++) {
     s.vx = s.vx + wind * h;
     s.vy = s.vy + gravityNow() * h;
+    if (vortex !== null) {                         // 중력 소용돌이가 끌어당김
+      if (computePull(s.x, s.y)) {
+        swallowShell(s);
+        return;
+      }
+      s.vx = s.vx + pullX * h;
+      s.vy = s.vy + pullY * h;
+    }
     s.x = s.x + s.vx * h;
     s.y = s.y + s.vy * h;
     s.age = s.age + h;
+    if (portals !== null) {                        // 포탈에 들어가면 반대쪽 포탈로
+      if (s.portalCool > 0) s.portalCool = s.portalCool - h;
+      else {
+        const p = portalHit(s.x, s.y);
+        if (p !== 0) teleportShell(s, p);
+      }
+    }
 
     if (s.splitInto > 0 && s.vy >= 0) {          // 분열탄: 가장 높은 곳에서 갈라짐
       splitShell(s);
