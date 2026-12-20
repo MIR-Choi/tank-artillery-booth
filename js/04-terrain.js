@@ -33,9 +33,16 @@ function makeTerrain(theme, spawnXs) {
   const a1 = rand(30, 70) * r, f1 = rand(1.0, 2.2), p1 = rand(0, Math.PI * 2);
   const a2 = rand(12, 30) * r, f2 = rand(3.0, 6.0), p2 = rand(0, Math.PI * 2);
   const a3 = rand(3, 8) * r,   f3 = rand(10, 18),   p3 = rand(0, Math.PI * 2);
-  const hillH = rand(theme.hills[0], theme.hills[1]);
-  const hillX = WORLD_W * rand(0.42, 0.58);
-  const hillW = WORLD_W * rand(0.08, 0.14);
+  const shape = theme.shape || "hill";
+  hillWidth = rand(0.08, 0.14);                          // 가운데 언덕 너비 (hill 맵)
+  const H = rand(theme.hills[0], theme.hills[1]);         // 가장 큰 모양의 높이
+  const midX = WORLD_W * rand(0.45, 0.55);                 // 가운데 모양의 위치
+  const pd = rand(0, Math.PI * 2);
+  // 운석 구덩이 맵: 구덩이 자리 미리 정하기
+  const pits = [];
+  if (shape === "craters") {
+    for (let i = 0; i < 4; i++) pits.push({ x: WORLD_W * (0.26 + i * 0.16 + rand(-0.02, 0.02)), r: rand(70, 110), d: rand(0.6, 1) });
+  }
 
   for (let x = 0; x <= WORLD_W; x++) {
     const u = x / WORLD_W * Math.PI * 2;
@@ -43,9 +50,8 @@ function makeTerrain(theme, spawnXs) {
       - a1 * Math.sin(u * f1 + p1)
       - a2 * Math.sin(u * f2 + p2)
       - a3 * Math.sin(u * f3 + p3);
-    const d = (x - hillX) / hillW;
-    y = y - hillH * Math.exp(-d * d);           // 가운데 큰 언덕 (곧게 쏘면 막히게)
-    ground[x] = clamp(y, 230, 660);
+    y = y - shapeHeight(shape, x, H, midX, pd, pits);
+    ground[x] = clamp(y, 180, 660);
   }
 
   // 탱크가 시작하는 자리는 평평하게
@@ -64,6 +70,53 @@ function makeTerrain(theme, spawnXs) {
   scorches = [];
   markTerrainDirty(0, WORLD_W);
 }
+
+// 맵 모양마다 땅을 얼마나 올릴지 (+면 높아짐, -면 파임)
+function shapeHeight(shape, x, H, midX, pd, pits) {
+  const d = (x - midX) / WORLD_W;                           // 가운데에서 떨어진 정도 (-0.5 ~ 0.5)
+  const ad = Math.abs(d);
+  if (shape === "dunes") {                                  // 모래 언덕 여러 개 (뾰족하지 않게 둥글게)
+    const s = 0.5 + 0.5 * Math.sin(x / WORLD_W * Math.PI * 2 * 4.5 + pd);
+    return H * s * s - H * 0.4;
+  }
+  if (shape === "valley") {                                 // 양쪽은 높은 언덕, 가운데는 깊은 골짜기
+    return H * 0.55 - H * 1.3 * Math.exp(-(d / 0.13) * (d / 0.13));
+  }
+  if (shape === "mesa") {                                   // 가운데 꼭대기가 평평한 높은 절벽 기둥
+    return H * smoothstep((0.075 - ad) / 0.035);
+  }
+  if (shape === "craters") {                                // 평평한 땅에 테두리가 솟은 구덩이들
+    let h = 0;
+    for (let i = 0; i < pits.length; i++) {
+      const p = pits[i];
+      const k = (x - p.x) / p.r;
+      const bowl = Math.abs(k) < 1 ? Math.sqrt(1 - k * k) : 0;            // 둥근 그릇 모양
+      const rim = Math.exp(-(Math.abs(k) - 1.1) * (Math.abs(k) - 1.1) * 12); // 테두리가 살짝 솟음
+      h = h - H * p.d * bowl + H * 0.3 * rim;
+    }
+    return h;
+  }
+  if (shape === "volcano") {                                // 넓은 원뿔 + 꼭대기 분화구
+    const cone = H * smoothstep(1 - ad / 0.3);
+    const pit = H * 0.4 * smoothstep(1 - ad / 0.045);
+    return cone - pit;
+  }
+  if (shape === "terraces") {                               // 가운데로 갈수록 한 칸씩 높아지는 계단
+    const raw = Math.min(H, H * 1.1 * Math.max(0, 1 - ad / 0.32));     // 꼭대기는 평평하게
+    const step = H / 4;
+    const lv = Math.floor(raw / step);
+    const frac = raw / step - lv;
+    return (lv + smoothstep((frac - 0.85) / 0.15)) * step;
+  }
+  if (shape === "twin") {                                   // 봉우리 두 개, 가운데는 움푹
+    const k1 = (d + 0.12) / 0.07, k2 = (d - 0.12) / 0.07;
+    return H * (Math.exp(-k1 * k1) + Math.exp(-k2 * k2)) - H * 0.15;
+  }
+  // hill: 가운데 큰 언덕 (곧게 쏘면 막히게)
+  const k = d / hillWidth;
+  return H * Math.exp(-k * k);
+}
+let hillWidth = 0.11;
 
 function groundY(x) {
   const i = clamp(Math.round(x), 0, WORLD_W);

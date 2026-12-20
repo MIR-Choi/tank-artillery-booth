@@ -9,7 +9,7 @@ const CONFIG = {
   // ----- 탱크 -----
   tankHP: 75,             // 체력 (둘이 하기). 낮을수록 한 라운드가 빨리 끝남
   moveSpeed: 70,          // 이동 속도 (1초에 움직이는 픽셀)
-  moveFuel: 140,          // 한 턴에 움직일 수 있는 거리 (픽셀)
+  moveFuel: 230,          // 한 턴에 움직일 수 있는 거리 (픽셀)
   maxClimb: 1.6,          // 오를 수 있는 가장 가파른 경사 (1이면 45도)
   angleSpeed: 36,         // 포신 각도가 바뀌는 속도 (1초에 몇 도). 느릴수록 세밀하게 맞추기 쉬움
   angleMin: 0,            // 가장 낮은 각도
@@ -120,21 +120,30 @@ const TWISTS = [
   { id: "arsenal", name: "무기고 개방", desc: "특수탄을 두 배로 받아요",       ammo: 2 }
 ];
 
-// 라운드마다 바뀌는 배경과 땅 (라운드 수가 더 많으면 처음부터 다시)
+// 맵: 라운드마다 하나씩 (게임을 새로 시작할 때마다 순서가 섞여요. 라운드 수가 더 많으면 처음부터 다시)
 //   포탄 궤적이 잘 보이도록 하늘은 모두 어두운 색이에요.
-//   hills: 가운데 언덕 높이 범위, rough: 지형이 얼마나 울퉁불퉁한지, moon: 달 그리기
+//   shape: 땅 모양
+//     hill 가운데 큰 언덕 / dunes 모래 언덕 여러 개 / valley 가운데 깊은 골짜기 / mesa 가운데 높은 절벽 기둥
+//     craters 운석 구덩이 / volcano 꼭대기가 파인 화산 / terraces 계단 모양 / twin 봉우리 두 개
+//   hills: 가장 큰 언덕(골짜기)의 높이 범위, rough: 지형이 얼마나 울퉁불퉁한지, moon: 달 그리기
 //   ambient: 바람에 날리는 것 (firefly 반딧불, dust 모래, snow 눈, ember 불씨)
 const THEMES = [
   { name: "해 진 초원", skyTop: "#0b1326", skyBottom: "#22385a", far1: "#1d3046", far2: "#16263a",
-    dirtTop: "#5a3d22", dirtBottom: "#24180c", grass: "#4caf50", glow: "rgba(90, 150, 255, 0.28)", tufts: true, moon: false, hills: [60, 150], rough: 1.0, ambient: "firefly" },
+    dirtTop: "#5a3d22", dirtBottom: "#24180c", grass: "#4caf50", glow: "rgba(90, 150, 255, 0.28)", tufts: true, moon: false, hills: [60, 150], rough: 1.0, ambient: "firefly", shape: "hill" },
   { name: "사막의 밤", skyTop: "#140d24", skyBottom: "#3d2845", far1: "#3a2840", far2: "#2c1e32",
-    dirtTop: "#8e6238", dirtBottom: "#3e2614", grass: "#cfa45c", glow: "rgba(255, 140, 100, 0.26)", tufts: true, moon: false, hills: [80, 190], rough: 0.8, ambient: "dust" },
+    dirtTop: "#8e6238", dirtBottom: "#3e2614", grass: "#cfa45c", glow: "rgba(255, 140, 100, 0.26)", tufts: true, moon: false, hills: [70, 110], rough: 0.5, ambient: "dust", shape: "dunes" },
   { name: "얼어붙은 설원", skyTop: "#08121f", skyBottom: "#1f3350", far1: "#263a52", far2: "#1c2d42",
-    dirtTop: "#56677d", dirtBottom: "#232d3b", grass: "#dfe9f5", glow: "rgba(120, 200, 255, 0.26)", tufts: false, moon: false, hills: [100, 220], rough: 1.2, ambient: "snow" },
+    dirtTop: "#56677d", dirtBottom: "#232d3b", grass: "#dfe9f5", glow: "rgba(120, 200, 255, 0.26)", tufts: false, moon: false, hills: [140, 200], rough: 0.8, ambient: "snow", shape: "valley" },
   { name: "붉은 협곡", skyTop: "#170a14", skyBottom: "#4a1f22", far1: "#3d1b1e", far2: "#2e1316",
-    dirtTop: "#6a3022", dirtBottom: "#28100b", grass: "#b05a34", glow: "rgba(255, 80, 50, 0.30)", tufts: false, moon: false, hills: [140, 260], rough: 1.4, ambient: "ember" },
+    dirtTop: "#6a3022", dirtBottom: "#28100b", grass: "#b05a34", glow: "rgba(255, 80, 50, 0.30)", tufts: false, moon: false, hills: [200, 260], rough: 0.9, ambient: "ember", shape: "mesa" },
   { name: "달밤", skyTop: "#05081c", skyBottom: "#1c2656", far1: "#1d2550", far2: "#151b3d",
-    dirtTop: "#433d5e", dirtBottom: "#1a1729", grass: "#8a86c4", glow: "rgba(120, 130, 255, 0.24)", tufts: true, moon: true, hills: [120, 240], rough: 1.3, ambient: "firefly" }
+    dirtTop: "#433d5e", dirtBottom: "#1a1729", grass: "#8a86c4", glow: "rgba(120, 130, 255, 0.24)", tufts: true, moon: true, hills: [70, 110], rough: 0.35, ambient: "firefly", shape: "craters" },
+  { name: "화산섬", skyTop: "#120607", skyBottom: "#3f1410", far1: "#2e1210", far2: "#200b0a",
+    dirtTop: "#3b3236", dirtBottom: "#141013", grass: "#e0683a", glow: "rgba(255, 90, 40, 0.34)", tufts: false, moon: false, hills: [200, 250], rough: 0.7, ambient: "ember", shape: "volcano" },
+  { name: "계단 고원", skyTop: "#04141a", skyBottom: "#16404a", far1: "#173a42", far2: "#112c33",
+    dirtTop: "#6b5a3e", dirtBottom: "#2a2216", grass: "#6fc28a", glow: "rgba(90, 220, 200, 0.24)", tufts: true, moon: false, hills: [180, 230], rough: 0.2, ambient: "firefly", shape: "terraces" },
+  { name: "쌍둥이 봉우리", skyTop: "#070b1a", skyBottom: "#26304f", far1: "#252d4a", far2: "#1b2139",
+    dirtTop: "#5c6273", dirtBottom: "#22252f", grass: "#c9d6ea", glow: "rgba(170, 190, 255, 0.24)", tufts: false, moon: true, hills: [150, 200], rough: 0.8, ambient: "snow", shape: "twin" }
 ];
 
 // ----- 혼자 하기(PvE): 컴퓨터 탱크를 상대로 4라운드 버티기 -----

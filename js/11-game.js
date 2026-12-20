@@ -77,8 +77,18 @@ function finishPveScore() {
   }
 }
 
+// 맵 순서: 게임마다 섞음 (같은 맵이 연달아 나오지 않고, 몇 판 해도 골고루)
+let themeOrder = THEMES.map(function (t, i) { return i; });
+function shuffleThemes() {
+  for (let i = themeOrder.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = themeOrder[i];
+    themeOrder[i] = themeOrder[j];
+    themeOrder[j] = tmp;
+  }
+}
 function currentTheme() {
-  return THEMES[themeIndex % THEMES.length];
+  return THEMES[themeOrder[themeIndex % themeOrder.length]];
 }
 function pveStage() {
   return PVE.stages[Math.min(roundNumber, PVE.stages.length) - 1];
@@ -110,6 +120,7 @@ function startMatch(mode) {
   redWins = 0;
   roundNumber = 1;
   themeIndex = 0;
+  shuffleThemes();
   roundHistory = [];
   firstTurnTeam = "blue";
   pveCleared = false;
