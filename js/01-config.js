@@ -17,7 +17,7 @@ const CONFIG = {
 
   // ----- 발사 -----
   shotSpeedMax: 860,      // 힘 100일 때 포탄 속도
-  powerChargeSpeed: 40,   // 발사 키를 누르고 있을 때 힘이 차는 속도 (1초에 몇). 느릴수록 원하는 힘에서 떼기 쉬움
+  powerChargeSpeed: 28,   // 발사 키를 누르고 있을 때 힘이 차는 속도 (1초에 몇). 느릴수록 원하는 힘에서 떼기 쉬움
   blastRadius: 56,        // 폭발 반지름 (땅이 이만큼 파임. 클수록 빗맞아도 데미지가 들어감)
   maxDamage: 45,          // 정통으로 맞았을 때 데미지
   showGuide: true,        // 포신 앞에 조준선 보이기

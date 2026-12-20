@@ -111,6 +111,37 @@ function updateAmbient(dt, kind) {
   }
 }
 
+// 바람 줄기: 바람 방향으로 휙 지나가는 가는 선 (화면 좌표). 바람이 셀수록 많고 빠르고 길게
+let windStreaks = [];
+let windSpawn = 0;
+function updateWindStreaks(dt) {
+  const strength = clamp(Math.abs(wind) / CONFIG.windMax, 0, 1.6);    // 폭풍 라운드는 1보다 커짐
+  const dir = wind >= 0 ? 1 : -1;
+  if (strength > 0.08) {
+    // 한꺼번에 몰아쳤다 잦아드는 느낌 (돌풍)
+    const gust = 0.55 + 0.45 * Math.sin(performance.now() / 1000 * 0.9);
+    windSpawn = windSpawn + dt * strength * 22 * gust;
+    while (windSpawn >= 1) {
+      windSpawn = windSpawn - 1;
+      const life = rand(0.7, 1.3);
+      windStreaks.push({
+        x: dir > 0 ? rand(-200, SCREEN_W * 0.8) : rand(SCREEN_W * 0.2, SCREEN_W + 200),
+        y: rand(120, SCREEN_H - 120),
+        len: rand(60, 140) * (0.6 + strength * 0.6),
+        speed: dir * rand(500, 800) * (0.5 + strength * 0.6),
+        amp: rand(3, 9), freq: rand(0.015, 0.03), ph: rand(0, 6.3),
+        life: life, maxLife: life
+      });
+    }
+  }
+  for (let i = windStreaks.length - 1; i >= 0; i--) {
+    const s = windStreaks[i];
+    s.x = s.x + s.speed * dt;
+    s.life = s.life - dt;
+    if (s.life <= 0) windStreaks.splice(i, 1);
+  }
+}
+
 // 결과 화면 색종이 (1초에 약 30개, 지금 보이는 하늘 위쪽에서)
 function updateConfetti(dt) {
   if (Math.random() < dt * 30) {

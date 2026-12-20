@@ -308,6 +308,34 @@ function drawAmbient() {
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = "source-over";
 }
+// 바람 줄기 그리기: 머리 쪽이 진하고 꼬리 쪽으로 사라지는 물결 선 (땅 앞에는 안 그림)
+function drawWindStreaks() {
+  if (windStreaks.length === 0) return;
+  ctx.lineCap = "round";
+  ctx.lineWidth = 1.4;
+  for (let i = 0; i < windStreaks.length; i++) {
+    const s = windStreaks[i];
+    const wx = (s.x - SCREEN_W / 2) / cam.zoom + cam.x;
+    if (wx >= 0 && wx <= WORLD_W && s.y > SCREEN_H - (SCREEN_H - groundY(wx)) * cam.zoom - 6) continue;
+    const k = s.life / s.maxLife;
+    const fade = Math.min(1, (1 - k) / 0.2, k / 0.35);              // 서서히 나타났다 사라짐
+    const dir = s.speed > 0 ? 1 : -1;
+    const tail = s.x - dir * s.len;
+    const g = ctx.createLinearGradient(tail, 0, s.x, 0);
+    g.addColorStop(0, "rgba(255, 255, 255, 0)");
+    g.addColorStop(1, "rgba(255, 255, 255, " + (0.32 * fade) + ")");
+    ctx.strokeStyle = g;
+    ctx.beginPath();
+    for (let j = 0; j <= 10; j++) {
+      const x = tail + (s.x - tail) * j / 10;
+      const y = s.y + Math.sin(x * s.freq + s.ph) * s.amp;
+      if (j === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  ctx.lineCap = "butt";
+}
+
 function currentThemeIsMoon() {
   return state === "title" || currentTheme().moon;
 }

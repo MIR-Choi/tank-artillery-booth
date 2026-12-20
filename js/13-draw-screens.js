@@ -399,6 +399,7 @@ function drawPlayScene() {
   drawBlasts();
   endWorld();
   drawAmbient();
+  drawWindStreaks();
   drawVignette();
 
   if (flashTime > 0) {

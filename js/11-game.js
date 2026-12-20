@@ -103,6 +103,7 @@ function setState(s) {
   stateTime = 0;
   if (s === "title") {             // 게임에서 쓰던 연출은 지움 (타이틀은 화면 좌표라 섞이면 이상해 보임)
     particles = [];
+    windStreaks = [];
     rings = [];
     floaters = [];
     fadingTrails = [];
@@ -176,6 +177,7 @@ function startRound() {
   shells = [];
   fadingTrails = [];
   particles = [];
+  windStreaks = [];
   rings = [];
   floaters = [];
   enemyCursor = 0;
@@ -360,6 +362,7 @@ function update(dt) {
     updateWreckSmoke(t, dt);
   }
   updateEvents(dt);
+  updateWindStreaks(dt);
 
   if (state === "roundIntro") {
     updateCamera(realDt);
