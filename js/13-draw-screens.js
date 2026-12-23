@@ -490,7 +490,7 @@ function drawRoundEnd() {
   const rise = (1 - easeOut(stateTime / 0.4)) * 12;
   if (gameMode === "pve") {
     if (roundWinner === "blue") {
-      const sub = roundNumber >= PVE.stages.length ? "모든 적을 물리쳤어요" : "다음 라운드에서 체력 +" + PVE.heal + " 회복";
+      const sub = roundNumber >= PVE.stages.length ? "모든 적을 물리쳤어요" : "다음 라운드에서 체력 +" + diff().heal + " 회복";
       headline("ROUND CLEAR", "라운드 클리어", sub, 350 + rise, ACCENT, UI_TEXT, 54);
     } else {
       headline("DEFEATED", "격파당했어요", "라운드 " + roundNumber + "에서 멈췄어요", 350 + rise, "#ff8a80", UI_TEXT, 54);
@@ -519,6 +519,24 @@ const TITLE_CARDS = [
   { x: 290, y: 330, w: 340, h: 210 },
   { x: 650, y: 330, w: 340, h: 210 }
 ];
+// 혼자 하기 아래 난이도 네 칸 (가운데 x, 폭). 그리기와 클릭이 같은 자리를 씀
+const DIFF_ROW_Y = TITLE_CARDS[0].y + 210;
+function difficultySlots() {
+  const c = TITLE_CARDS[0], cx = c.x + c.w / 2, gap = 76;
+  const out = [];
+  for (let i = 0; i < DIFFICULTIES.length; i++) out.push({ x: cx + (i - (DIFFICULTIES.length - 1) / 2) * gap, w: gap });
+  return out;
+}
+function difficultyAt(x, y) {
+  if (Math.abs(y - DIFF_ROW_Y) > 14) return -1;
+  const s = difficultySlots();
+  for (let i = 0; i < s.length; i++) if (Math.abs(x - s[i].x) <= s[i].w / 2) return i;
+  return -1;
+}
+function difficultyColor(i) {
+  return ["#7fd8a8", "#f2c14e", "#ff9f6b", "#ff5d6c"][i];
+}
+
 function titleCardAt(x, y) {
   for (let i = 0; i < TITLE_CARDS.length; i++) {
     const c = TITLE_CARDS[i];
@@ -590,7 +608,7 @@ function drawTitle() {
 
   const pulse = 0.55 + 0.45 * Math.sin(now / 320);
   ctx.globalAlpha = pulse;
-  richLine([["← →", true], ["  고르기            ", false], ["Space", true], ["  시작", false]], SCREEN_W / 2, 604, 15);
+  richLine([["← →", true], ["  고르기            ", false], ["↑ ↓", true], ["  난이도            ", false], ["Space", true], ["  시작", false]], SCREEN_W / 2, 604, 15);
   ctx.globalAlpha = 1;
   txt("1 · 2 키나 클릭으로도 시작        F 전체화면        M 소리        P 일시정지", SCREEN_W / 2, 690, 11, UI_FAINT, "center", false);
 }
@@ -613,7 +631,12 @@ function drawTitleRanking() {
     const top = i === 0;
     num(String(i + 1), x, y, top ? 17 : 14, top ? ACCENT : UI_FAINT, "left", 600);
     txt(r.name, x + 30, y, top ? 16 : 15, top ? "#ffffff" : UI_TEXT, "left", top ? 700 : 600);
-    if (r.clear) caps("CLEAR", x + 38 + txtWidth(r.name, top ? 16 : 15, top ? 700 : 600), y + 1, ACCENT, "left", 8);
+    let tx = x + 38 + txtWidth(r.name, top ? 16 : 15, top ? 700 : 600);
+    if (r.diff !== undefined && DIFFICULTIES[r.diff]) {                // 어떤 난이도로 세운 기록인지
+      txt(DIFFICULTIES[r.diff].name, tx, y + 1, 10, difficultyColor(r.diff), "left", 600);
+      tx = tx + txtWidth(DIFFICULTIES[r.diff].name, 10, 600) + 6;
+    }
+    if (r.clear) caps("CLEAR", tx, y + 1, ACCENT, "left", 8);
     num(String(r.score), right, y, top ? 17 : 15, top ? ACCENT : UI_DIM, "right", top ? 600 : 300);
     if (i < n - 1) {
       ctx.fillStyle = "rgba(255, 255, 255, 0.06)";
@@ -634,9 +657,28 @@ function drawModeOption(i, title, line1, line2, keys) {
   txt(line1, cx, c.y + 122, 15, UI_TEXT, "center", false);
   txt(line2, cx, c.y + 145, 13, UI_DIM, "center", false);
   richLine(keys, cx, c.y + 180, 12);
-  if (i === 0 && bestScore > 0) {
-    caps("TODAY BEST", cx - 32, c.y + 208, UI_FAINT, "right", 10);
-    num(String(bestScore), cx - 22, c.y + 208, 15, ACCENT, "left", 600);
+  if (i === 0) {                                     // 난이도 네 칸: 고른 것만 밝게 + 밑줄
+    const s = difficultySlots();
+    for (let d = 0; d < s.length; d++) {
+      const on = d === difficulty;
+      txt(DIFFICULTIES[d].name, s[d].x, DIFF_ROW_Y, 14, on ? difficultyColor(d) : UI_FAINT, "center", on ? 700 : 600);
+      if (on) {
+        ctx.fillStyle = difficultyColor(d);
+        ctx.fillRect(s[d].x - 14, DIFF_ROW_Y + 13, 28, 1.5);
+      }
+    }
+    const mult = "점수 ×" + DIFFICULTIES[difficulty].score;
+    if (bestScore > 0) {                             // "점수 ×2    TODAY BEST 9230" 을 한 줄 가운데에
+      const y = DIFF_ROW_Y + 32;
+      const w1 = txtWidth(mult, 11, false), w2 = txtWidth("TODAY BEST", 10, 600, 3, "num"), w3 = txtWidth(String(bestScore), 14, 600, 0, "num");
+      let x = cx - (w1 + 22 + w2 + 8 + w3) / 2;
+      txt(mult, x, y, 11, UI_DIM, "left", false);
+      x = x + w1 + 22;
+      caps("TODAY BEST", x, y, UI_FAINT, "left", 10);
+      num(String(bestScore), x + w2 + 8, y, 14, ACCENT, "left", 600);
+    } else {
+      txt(mult, cx, DIFF_ROW_Y + 32, 11, UI_DIM, "center", false);
+    }
   }
   ctx.globalAlpha = 1;
 }
@@ -689,6 +731,7 @@ function drawResult() {
     if (pveScore !== null) {
       let detail = "피해 " + pveScore.damage + "  +  명중률 " + pveScore.accuracy;
       if (pveScore.clear > 0) detail = detail + "  +  클리어 " + pveScore.clear + "  +  남은 체력 " + pveScore.hp;
+      if (pveScore.mult !== 1) detail = "(" + detail + ")  ×  " + DIFFICULTIES[difficulty].name + " " + pveScore.mult;
       txt(detail, mid, cy + 64, 11, UI_FAINT, "center", false);
       if (pveNewBest && stateTime > 1.5) {
         ctx.globalAlpha = a * (0.7 + 0.3 * Math.sin(performance.now() / 150));

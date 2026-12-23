@@ -72,6 +72,8 @@ const CONFIG = {
   startKeys: ["Space"],
   titleLeftKeys: ["KeyA", "ArrowLeft"],      // 타이틀: 모드 고르기
   titleRightKeys: ["KeyD", "ArrowRight"],
+  titleHarderKeys: ["KeyW", "ArrowUp"],      // 타이틀: 혼자 하기 난이도 올리기 / 내리기
+  titleEasierKeys: ["KeyS", "ArrowDown"],
   titleStartKeys: ["Space", "Enter", "NumpadEnter", "KeyQ"],
   backKeys: ["Escape"],                      // 결과 화면: 처음 화면으로
   fullscreenKeys: ["KeyF"],
@@ -186,9 +188,19 @@ const THEMES = [
 //           hp: 체력,  aim: 조준 실력 (작을수록 정확. 각도·힘이 이만큼 흔들림)
 //           boss: true면 크고 보라색인 보스 탱크
 //   컴퓨터는 같은 자리를 계속 쏘면 점점 정확해져요. 내가 움직이면 다시 처음 실력으로!
+// 혼자 하기 난이도 (타이틀에서 ↑ ↓ 로 고름. 중간 = 기본 밸런스)
+//   aim: 컴퓨터 조준 흔들림 배율 (작을수록 정확), enemyHP: 적 체력 배율,
+//   playerHP: 내 체력, heal: 라운드를 깰 때 회복, score: 점수 배율 (랭킹에서 어려운 난이도가 손해 보지 않게)
+const DIFFICULTIES = [
+  { name: "쉬움",     aim: 1.6,  enemyHP: 0.75, playerHP: 200, heal: 70, score: 0.6 },
+  { name: "중간",     aim: 1,    enemyHP: 1,    playerHP: 150, heal: 50, score: 1 },
+  { name: "어려움",   aim: 0.7,  enemyHP: 1.25, playerHP: 130, heal: 35, score: 1.4 },
+  { name: "하드코어", aim: 0.7,  enemyHP: 1.4,  playerHP: 110, heal: 30, score: 2 }
+];
+const DEFAULT_DIFFICULTY = 1;
+
 const PVE = {
-  playerHP: 150,          // 내 체력 (둘이 하기보다 넉넉하게)
-  heal: 50,               // 라운드를 깰 때마다 회복하는 양
+  // 내 체력과 라운드 회복량은 난이도마다 다름 (위 DIFFICULTIES)
   focusStep: 0.8,         // 컴퓨터가 같은 자리를 다시 쏠 때마다 흔들림이 이만큼 곱해짐 (작을수록 빨리 정확해짐)
   focusMin: 0.45,         // 아무리 정확해져도 처음 흔들림의 이 비율 밑으로는 안 줄어듦
   aiHeavyChance: 0.25,    // 컴퓨터가 대형탄을 쓸 확률 (남아 있을 때)

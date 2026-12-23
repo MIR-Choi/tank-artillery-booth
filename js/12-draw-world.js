@@ -1064,32 +1064,49 @@ function tankGradients(look) {
 const WRECK_LOOK = { color: "#3a3c44", dark: "#1e1f25", light: "#5a5c66" };
 const TANK_BARREL = 50;          // 포신 길이 (포탄이 나오는 곳, 05-tank.js tankMuzzle)
 
-// 차체 모양 (오른쪽이 앞, 낮고 앞이 뾰족한 경사 장갑) — 맞았을 때 하얗게 덮을 때도 같은 모양을 씀
+// 차체 모양 (오른쪽이 앞, 낮고 매끈한 경사 장갑 + 뾰족한 앞코) — 맞았을 때 하얗게 덮을 때도 같은 모양을 씀
 function hullPath() {
   ctx.beginPath();
-  ctx.moveTo(-32, -9);
-  ctx.lineTo(-28, -18);
-  ctx.lineTo(19, -18);
-  ctx.lineTo(33, -11);
-  ctx.lineTo(31, -9);
+  ctx.moveTo(-32, -11);
+  ctx.lineTo(-28, -18.5);
+  ctx.lineTo(-6, -20);
+  ctx.lineTo(18, -19.5);
+  ctx.lineTo(34, -12.5);
+  ctx.lineTo(32, -11);
   ctx.closePath();
 }
-// 포탑: 각진 쐐기
+// 포탑: 낮고 각진 쐐기 (앞쪽에 어두운 유리 바이저)
 function turretPath() {
   ctx.beginPath();
-  ctx.moveTo(-19, -18);
-  ctx.lineTo(-16.5, -29);
-  ctx.lineTo(7, -31);
-  ctx.lineTo(19, -25);
-  ctx.lineTo(15.5, -18);
+  ctx.moveTo(-20, -18.5);
+  ctx.lineTo(-18, -25);
+  ctx.lineTo(-11, -31);
+  ctx.lineTo(9, -31.5);
+  ctx.lineTo(21, -25);
+  ctx.lineTo(17, -18.5);
   ctx.closePath();
 }
+// 궤도: 앞뒤가 둥근 캡슐 모양
 function trackPath() {
   ctx.beginPath();
-  ctx.moveTo(-30, -9.5);
-  ctx.lineTo(30, -9.5);
-  ctx.lineTo(26, -0.5);
-  ctx.lineTo(-26, -0.5);
+  ctx.moveTo(-27, -9);
+  ctx.lineTo(27, -9);
+  ctx.quadraticCurveTo(32, -9, 31, -5);
+  ctx.quadraticCurveTo(30, -0.5, 25, -0.5);
+  ctx.lineTo(-25, -0.5);
+  ctx.quadraticCurveTo(-30, -0.5, -31, -5);
+  ctx.quadraticCurveTo(-32, -9, -27, -9);
+  ctx.closePath();
+}
+// 궤도를 덮는 장갑 덮개
+function podPath() {
+  ctx.beginPath();
+  ctx.moveTo(-31, -13);
+  ctx.lineTo(27, -13);
+  ctx.lineTo(32.5, -8);
+  ctx.lineTo(29, -3.8);
+  ctx.lineTo(-28, -3.8);
+  ctx.lineTo(-32.5, -8);
   ctx.closePath();
 }
 // 네온: 지금 그려 둔 길(path)을 넓은 빛 번짐 두 겹 + 하얗게 밝은 심으로 그음 (a: 숨쉬듯 밝기)
@@ -1116,28 +1133,49 @@ function neonLine(g, x0, y0, x1, y1, a) {
   ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
   neonStroke(g, a);
 }
+function glowAt(rgb, x, y, r, a) {
+  ctx.globalCompositeOperation = "lighter";
+  drawGlow(rgb, x, y, r, a);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
+}
 
-// 궤도와 작은 바퀴 일곱 개 (spin: 바퀴가 돈 각도, tread: 궤도 무늬가 흐른 거리)
-function drawTracks(spin, tread, wreck) {
-  ctx.fillStyle = wreck ? "#121216" : "#14161c";
+// 궤도 (tread: 궤도 무늬가 흐른 거리) + 그 위를 덮는 장갑 덮개와 빛나는 에너지 칸
+function drawTracks(tread, wreck, g, a) {
+  ctx.fillStyle = wreck ? "#121216" : "#13151b";
   trackPath();
   ctx.fill();
-  ctx.fillStyle = wreck ? "#242429" : "#2f3440";                  // 궤도 마디 (움직이면 흐름)
+  ctx.fillStyle = wreck ? "#242429" : "#323846";                  // 아래로 드러난 궤도 마디 (움직이면 흐름)
   const off = ((tread % 4) + 4) % 4;
-  for (let i = -28 + off; i <= 27; i += 4) ctx.fillRect(i, -9.5, 2, 1.6);
-  for (let i = -24 + off; i <= 23; i += 4) ctx.fillRect(i, -2.1, 2, 1.6);
-  for (let w = 0; w < 7; w++) {
-    const x = -24 + w * 8;
-    ctx.fillStyle = wreck ? "#2a2b30" : "#3d4250";
-    ctx.beginPath(); ctx.arc(x, -5, 3.4, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = wreck ? "#1a1b1f" : "#22252e";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(x - Math.cos(spin) * 2.6, -5 - Math.sin(spin) * 2.6);
-    ctx.lineTo(x + Math.cos(spin) * 2.6, -5 + Math.sin(spin) * 2.6);
-    ctx.stroke();
-    ctx.fillStyle = wreck ? "#1a1b1f" : "#23262e";
-    ctx.beginPath(); ctx.arc(x, -5, 1.2, 0, Math.PI * 2); ctx.fill();
+  for (let i = -26 + off; i <= 25; i += 4) ctx.fillRect(i, -2.4, 2, 1.5);
+  podPath();
+  ctx.fillStyle = wreck ? "#1d1e23" : g.skirt;
+  ctx.fill();
+  ctx.strokeStyle = "rgba(0, 0, 0, 0.5)";
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
+  ctx.fillStyle = "rgba(255, 255, 255, " + (wreck ? 0.04 : 0.12) + ")";   // 덮개 윗면 빛
+  ctx.fillRect(-30, -13, 56.5, 1.2);
+  ctx.strokeStyle = "rgba(0, 0, 0, 0.4)";                         // 판 이음선
+  ctx.beginPath();
+  ctx.moveTo(-24, -13); ctx.lineTo(-26, -3.8);
+  ctx.moveTo(17, -13); ctx.lineTo(19, -3.8);
+  ctx.stroke();
+  // 에너지 칸 세 개 (어두운 홈 안이 팀 색으로 빛남)
+  for (let i = 0; i < 3; i++) {
+    const x = -19 + i * 13;
+    ctx.fillStyle = "#0b0d13";
+    roundRect(x, -9.6, 10, 2.6, 1.3);
+    ctx.fill();
+    if (!wreck) {
+      const fl = a * (0.85 + 0.15 * Math.sin(performance.now() / 140 + i * 2));
+      glowAt(g.glow, x + 5, -8.3, 7, 0.55 * fl);
+      ctx.fillStyle = g.core;
+      ctx.globalAlpha = 0.6 + 0.4 * fl;
+      roundRect(x + 1, -8.9, 8, 1.2, 0.6);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
   }
 }
 
@@ -1163,35 +1201,26 @@ function drawTank(t, isTurn) {
   ctx.beginPath(); ctx.ellipse(0, 1.5, 38, 6, 0, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
   ctx.beginPath(); ctx.ellipse(0, 0.5, 31, 3, 0, 0, Math.PI * 2); ctx.fill();
-  if (!wreck) {
-    ctx.globalCompositeOperation = "lighter";
-    drawGlow(g.glow, 0, -2, 34, 0.16 * breathe);
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = "source-over";
-  }
+  if (!wreck) glowAt(g.glow, 0, -2, 36, 0.2 * breathe);
 
   ctx.scale(f, 1);
 
-  // 안테나 + 작은 깃발 (포탑 뒤쪽)
+  // 센서 마스트 (포탑 뒤쪽): 가는 기둥 + 깜빡이는 끝 불빛
   if (!wreck) {
     ctx.strokeStyle = "#1c1f29";
-    ctx.lineWidth = 1.2;
+    ctx.lineWidth = 1.3;
     ctx.beginPath();
-    ctx.moveTo(-15, -28);
-    ctx.quadraticCurveTo(-17, -40, -20, -50);
+    ctx.moveTo(-13, -30); ctx.lineTo(-15.5, -42);
+    ctx.moveTo(-17.5, -37.5); ctx.lineTo(-12, -38.5);
     ctx.stroke();
-    const wave = Math.sin(now / 180) * 2;
-    ctx.fillStyle = t.light;
-    ctx.beginPath();
-    ctx.moveTo(-20, -50);
-    ctx.quadraticCurveTo(-25, -48 + wave, -31, -47 + wave);
-    ctx.lineTo(-19, -43.5);
-    ctx.closePath();
-    ctx.fill();
+    const blink = 0.35 + 0.65 * Math.max(0, Math.sin(now / 260 + t.x * 0.02));
+    glowAt(g.glow, -15.6, -42.5, 7, 0.9 * blink);
+    ctx.fillStyle = g.core;
+    ctx.beginPath(); ctx.arc(-15.6, -42.5, 1.4, 0, Math.PI * 2); ctx.fill();
   }
 
-  // 궤도·바퀴
-  drawTracks(t.x / 3.4 / k * f, t.x / k * f * 0.8, wreck);
+  // 궤도 + 장갑 덮개
+  drawTracks(t.x / k * f * 0.8, wreck, g, breathe);
 
   // 차체 (경사 장갑)
   hullPath();
@@ -1200,106 +1229,91 @@ function drawTank(t, isTurn) {
   ctx.strokeStyle = "rgba(0, 0, 0, 0.5)";
   ctx.lineWidth = 1;
   ctx.stroke();
-  ctx.strokeStyle = "rgba(255, 255, 255, " + (wreck ? 0.06 : 0.35) + ")";   // 위쪽 빛 받는 모서리
-  ctx.beginPath(); ctx.moveTo(-27.5, -17.4); ctx.lineTo(18.8, -17.4); ctx.lineTo(32, -11.2); ctx.stroke();
-  // 옆 장갑판 (궤도 위 덮개) + 판 이음선
-  ctx.fillStyle = wreck ? "#1d1e23" : g.skirt;
-  ctx.beginPath(); ctx.moveTo(-30, -13); ctx.lineTo(26, -13); ctx.lineTo(29.5, -9); ctx.lineTo(-31, -9); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = "rgba(0, 0, 0, 0.45)";
+  ctx.fillStyle = "rgba(0, 0, 0, 0.18)";             // 앞 경사판 그늘 (면이 꺾여 보이게)
+  ctx.beginPath(); ctx.moveTo(18, -19.5); ctx.lineTo(34, -12.5); ctx.lineTo(32, -11); ctx.lineTo(23, -11); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "rgba(0, 0, 0, 0.3)";            // 판 이음선
   ctx.lineWidth = 0.8;
-  ctx.beginPath();
-  for (let i = -21; i <= 15; i += 12) { ctx.moveTo(i, -13); ctx.lineTo(i, -9); }
-  ctx.stroke();
-  // 뒤 배기구
-  ctx.fillStyle = "#16181f";
-  roundRect(-31, -17, 4.5, 3, 1);
+  ctx.beginPath(); ctx.moveTo(-6, -20); ctx.lineTo(-8, -13); ctx.stroke();
+  // 뒤 추진구
+  ctx.fillStyle = "#101219";
+  roundRect(-33, -17.5, 4, 4, 1.2);
   ctx.fill();
   if (t.scale > 1 && !wreck) {                       // 보스: 금색 띠
     ctx.fillStyle = "#ffd60a";
-    ctx.fillRect(-24, -16.6, 40, 1.8);
+    ctx.fillRect(-24, -16.4, 40, 1.8);
   }
   if (!wreck) {
     ctx.beginPath();                                   // 차체 윗모서리와 뾰족한 앞코를 따라 네온
-    ctx.moveTo(-31, -10); ctx.lineTo(-28, -18); ctx.lineTo(19, -18); ctx.lineTo(33, -11);
+    ctx.moveTo(-32, -11.5); ctx.lineTo(-28, -18.5); ctx.lineTo(-6, -20); ctx.lineTo(18, -19.5); ctx.lineTo(34, -12.5);
     neonStroke(g, breathe);
-    neonLine(g, -28, -13.6, 26, -13.6, breathe);       // 옆으로 길게 빛나는 선
-    ctx.beginPath();                                   // 궤도 아래 테두리 (은은하게)
-    ctx.moveTo(30, -9.5); ctx.lineTo(26, -0.5); ctx.lineTo(-26, -0.5); ctx.lineTo(-30, -9.5);
-    neonStroke(g, breathe * 0.6, 1);
-    ctx.globalCompositeOperation = "lighter";          // 바퀴 가운데가 빛남
-    for (let w = 0; w < 7; w++) drawGlow(g.glow, -24 + w * 8, -5, 3.2, 0.7 * breathe);
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = "source-over";
+    glowAt(g.glow, -32.5, -15.5, 8, 0.85 * breathe);   // 추진구 불빛
     ctx.fillStyle = g.core;
-    for (let w = 0; w < 7; w++) ctx.fillRect(-24.8 + w * 8, -5.8, 1.6, 1.6);
-    ctx.globalCompositeOperation = "lighter";          // 뒤쪽 꼬리등
-    drawGlow(g.glow, -30.5, -11.5, 6, 0.8 * breathe);
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = "source-over";
+    ctx.fillRect(-33, -16.4, 1.6, 2);
   }
-  // 앞 전조등 + 앞으로 뻗는 불빛
+  // 앞 LED 전조등 + 앞으로 뻗는 불빛
   if (!wreck) {
     let beam = tankGfx.get("_beam");
     if (beam === undefined) {
       beam = ctx.createLinearGradient(30, 0, 140, 0);
-      beam.addColorStop(0, "rgba(255, 240, 200, 0.22)");
-      beam.addColorStop(1, "rgba(255, 240, 200, 0)");
+      beam.addColorStop(0, "rgba(220, 240, 255, 0.22)");
+      beam.addColorStop(1, "rgba(220, 240, 255, 0)");
       tankGfx.set("_beam", beam);
     }
     ctx.globalCompositeOperation = "screen";
     ctx.fillStyle = beam;
     ctx.beginPath();
-    ctx.moveTo(30, -13.5);
+    ctx.moveTo(31, -13.5);
     ctx.lineTo(140, -30);
     ctx.lineTo(140, 4);
-    ctx.lineTo(30, -11);
+    ctx.lineTo(31, -11.5);
     ctx.closePath();
     ctx.fill();
-    ctx.globalCompositeOperation = "lighter";
-    drawGlow("255, 240, 200", 30.5, -12.3, 6, 0.6);
-    ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = "source-over";
-    ctx.fillStyle = "#fff6d0";
-    ctx.beginPath();
-    ctx.arc(30.2, -12.3, 1.4, 0, Math.PI * 2);
-    ctx.fill();
+    glowAt("220, 240, 255", 31.5, -12.6, 6, 0.6);
+    ctx.strokeStyle = "#f2f8ff";
+    ctx.lineWidth = 1.3;
+    ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(27.5, -14.3); ctx.lineTo(32.5, -12.2); ctx.stroke();
+    ctx.lineCap = "butt";
   }
   ctx.restore();
 
-  // ---- 포신 (월드 각도): 긴 포신 + 배연기 + 포구 제퇴기 + 빛나는 줄 ----
+  // ---- 포신 (월드 각도): 레일건 — 위아래 레일 사이로 팀 색 에너지가 흐름 ----
   const p = tankPivot(t);
   const pull = wreck ? 0 : -t.recoil * t.recoil * 8;        // 포신이 뒤로 쑥 들어갔다 나옴
+  const L = TANK_BARREL;
   ctx.save();
   ctx.translate(p.x + kick, p.y);
   if (wreck) ctx.rotate(t.tilt + (f > 0 ? 0.55 : Math.PI - 0.55));   // 부서지면 포신이 축 처짐
   else ctx.rotate(-barrelAngle(t));
   ctx.scale(k, k);
-  ctx.fillStyle = wreck ? "#2a2b31" : g.barrel;
-  ctx.fillRect(2 + pull, -2.2, TANK_BARREL - 7, 4.4);
-  ctx.fillStyle = wreck ? "#222328" : "#4a5060";             // 배연기 (불룩한 부분)
-  roundRect(18 + pull, -3.4, 8, 6.8, 1.5);
+  ctx.fillStyle = wreck ? "#15161a" : "#0c0f16";             // 레일 사이 홈
+  ctx.fillRect(9 + pull, -1.2, L - 13, 2.4);
+  ctx.fillStyle = wreck ? "#2a2b31" : g.barrel;              // 위아래 레일
+  ctx.fillRect(9 + pull, -2.8, L - 13, 1.7);
+  ctx.fillRect(9 + pull, 1.1, L - 13, 1.7);
+  ctx.fillStyle = wreck ? "#222328" : "#454b5a";             // 레일을 잡아 주는 고리
+  ctx.fillRect(22 + pull, -3.2, 2.2, 6.4);
+  ctx.fillRect(34 + pull, -3.2, 2.2, 6.4);
+  ctx.fillStyle = wreck ? "#26272d" : "#353a47";             // 뿌리 쪽 덮개
+  roundRect(1 + pull, -3.8, 10, 7.6, 1.8);
   ctx.fill();
-  ctx.fillStyle = wreck ? "#1c1d22" : "#252830";             // 포구 제퇴기
-  roundRect(TANK_BARREL - 7 + pull, -3.6, 7, 7.2, 1.2);
+  ctx.fillStyle = wreck ? "#1c1d22" : "#1d2029";             // 포구 발사기
+  ctx.beginPath();
+  ctx.moveTo(L - 5 + pull, -3.6); ctx.lineTo(L + pull, -2.6); ctx.lineTo(L + pull, 2.6); ctx.lineTo(L - 5 + pull, 3.6);
+  ctx.closePath();
   ctx.fill();
   if (!wreck) {
-    ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
-    ctx.fillRect(3 + pull, -2.2, TANK_BARREL - 9, 0.9);
-    neonLine(g, 4 + pull, 0, 17 + pull, 0, breathe);                   // 포신 가운데 줄 (배연기 앞뒤)
-    neonLine(g, 27 + pull, 0, TANK_BARREL - 8 + pull, 0, breathe);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.25)";
+    ctx.fillRect(10 + pull, -2.8, L - 15, 0.7);
+    neonLine(g, 11 + pull, 0, L - 4 + pull, 0, breathe);               // 가운데 에너지 줄
     ctx.beginPath();                                                   // 포구 고리
-    ctx.moveTo(TANK_BARREL - 0.5 + pull, -3.2); ctx.lineTo(TANK_BARREL - 0.5 + pull, 3.2);
+    ctx.moveTo(L - 0.5 + pull, -2.8); ctx.lineTo(L - 0.5 + pull, 2.8);
     neonStroke(g, breathe);
-    ctx.globalCompositeOperation = "lighter";
-    drawGlow(g.glow, TANK_BARREL + pull, 0, 7, 0.55 * breathe);      // 포구 끝 은은한 빛
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = "source-over";
+    glowAt(g.glow, L + pull, 0, 8, 0.6 * breathe);
   }
   if (!wreck && t.recoil > 0.75) {                           // 쏜 순간 포구 불빛
-    ctx.globalCompositeOperation = "lighter";
-    drawGlow("255, 190, 90", TANK_BARREL + 6, 0, 24, (t.recoil - 0.75) * 3.6);
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = "source-over";
+    glowAt("255, 190, 90", L + 6, 0, 24, (t.recoil - 0.75) * 3.6);
   }
   ctx.restore();
 
@@ -1317,31 +1331,24 @@ function drawTank(t, isTurn) {
   ctx.stroke();
   // 위쪽 빛 받는 면
   ctx.fillStyle = "rgba(255, 255, 255, " + (wreck ? 0.05 : 0.2) + ")";
-  ctx.beginPath(); ctx.moveTo(-16.5, -29); ctx.lineTo(7, -31); ctx.lineTo(10, -29.6); ctx.lineTo(-16, -27.4); ctx.closePath(); ctx.fill();
-  // 조준경 상자 + 해치
-  ctx.fillStyle = wreck ? "#1a1b20" : "#20232c";
-  ctx.fillRect(-4, -35, 8, 4.2);
+  ctx.beginPath(); ctx.moveTo(-18, -25); ctx.lineTo(-11, -31); ctx.lineTo(9, -31.5); ctx.lineTo(10.5, -30.2); ctx.lineTo(-10, -29.6); ctx.lineTo(-16.5, -24.2); ctx.closePath(); ctx.fill();
+  // 앞쪽 어두운 유리 바이저 + 빛 반사
+  ctx.fillStyle = wreck ? "#141519" : "#0a0d15";
+  ctx.beginPath(); ctx.moveTo(0, -29.6); ctx.lineTo(10.5, -29.8); ctx.lineTo(19.5, -25); ctx.lineTo(8, -25.4); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "rgba(255, 255, 255, " + (wreck ? 0.04 : 0.18) + ")";
+  ctx.beginPath(); ctx.moveTo(2.5, -29.2); ctx.lineTo(6, -29.3); ctx.lineTo(9.5, -25.6); ctx.lineTo(7.5, -25.6); ctx.closePath(); ctx.fill();
+  // 뒤쪽 에너지 팩
   ctx.fillStyle = wreck ? "#1e1f25" : look.dark;
-  ctx.fillRect(-15, -32.6, 9, 2.4);
+  roundRect(-17, -30, 8, 3.2, 1);
+  ctx.fill();
   if (!wreck) {
     turretPath();                                          // 포탑 테두리 전체가 네온
     neonStroke(g, breathe);
-    neonLine(g, -15, -23.5, 16.5, -23.5, breathe);         // 포탑 옆 빛나는 틈
-    ctx.globalCompositeOperation = "lighter";              // 조준경 렌즈
-    drawGlow(g.glow, 2.6, -33, 6, 0.9 * breathe);
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = "source-over";
-    ctx.fillStyle = "rgb(" + g.glow + ")";
-    ctx.fillRect(1.6, -34.2, 2.2, 2.4);
-  } else {
-    ctx.strokeStyle = "rgba(0, 0, 0, 0.4)";
-    ctx.beginPath(); ctx.moveTo(-15, -23.5); ctx.lineTo(16.5, -23.5); ctx.stroke();
+    neonLine(g, 3, -27.6, 15.5, -26, breathe);             // 바이저 안 빛나는 줄
+    neonLine(g, -16, -22, 16, -22, breathe * 0.8);         // 포탑 옆 빛나는 틈
   }
   if (wreck) {                                                // 불씨
-    ctx.globalCompositeOperation = "lighter";
-    drawGlow("255, 110, 30", -4, -24, 10, 0.35 + 0.3 * Math.sin(now / 90));
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = "source-over";
+    glowAt("255, 110, 30", -4, -24, 10, 0.35 + 0.3 * Math.sin(now / 90));
   }
   if (!wreck && t.hitFlash > 0) {                             // 맞은 직후 몸 전체가 하얗게 번쩍
     ctx.globalAlpha = t.hitFlash * 0.85;
@@ -1349,6 +1356,8 @@ function drawTank(t, isTurn) {
     turretPath();
     ctx.fill();
     hullPath();
+    ctx.fill();
+    podPath();
     ctx.fill();
     trackPath();
     ctx.fill();

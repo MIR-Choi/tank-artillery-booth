@@ -12,6 +12,8 @@ let stateTime = 0;
 let paused = false;
 
 let gameMode = "pve";
+let difficulty = DEFAULT_DIFFICULTY;   // 혼자 하기 난이도 (DIFFICULTIES 번호)
+function diff() { return DIFFICULTIES[difficulty]; }
 let titleChoice = 0;           // 타이틀에서 고른 모드 (0 = 혼자 하기, 1 = 둘이 하기)
 const TITLE_MODES = ["pve", "pvp"];
 
@@ -35,7 +37,7 @@ let matchWinner = "";
 
 // 혼자 하기 기록
 let pveCleared = false;
-let pveHP = PVE.playerHP;      // 다음 라운드로 이어지는 내 체력
+let pveHP = DIFFICULTIES[DEFAULT_DIFFICULTY].playerHP;      // 다음 라운드로 이어지는 내 체력
 let pveHealed = 0;             // 방금 회복한 양 (라운드 안내에 표시)
 let pveShots = 0;
 let pveHits = 0;
@@ -67,7 +69,8 @@ function finishPveScore() {
     s.clear = SCORE_CLEAR_BONUS;
     s.hp = Math.ceil(tanks[0].hp) * 10;
   }
-  s.total = s.damage + s.accuracy + s.clear + s.hp;
+  s.mult = diff().score;                                       // 난이도 점수 배율
+  s.total = Math.round((s.damage + s.accuracy + s.clear + s.hp) * s.mult);
   pveScore = s;
   ranking = loadRanking();
   const place = placeInRanking(s.total);
@@ -124,7 +127,7 @@ function submitName() {
   const name = nameInput.value.replace(/\s+/g, " ").trim().slice(0, 8) || "익명";
   ranking = loadRanking();
   const i = placeInRanking(pveScore.total);
-  ranking.splice(i, 0, { name: name, score: pveScore.total, clear: pveCleared });
+  ranking.splice(i, 0, { name: name, score: pveScore.total, clear: pveCleared, diff: difficulty });
   if (ranking.length > RANK_SIZE) ranking.length = RANK_SIZE;
   try { localStorage.setItem(RANK_KEY, JSON.stringify({ day: todayText(), list: ranking })); } catch (e) {}
   rankPlaced = i < RANK_SIZE ? i : -1;
@@ -197,7 +200,7 @@ function startMatch(mode) {
   // 둘이 하기: 첫 라운드는 누가 먼저 쏠지 랜덤 (혼자 하기는 늘 내가 먼저)
   firstTurnTeam = mode === "pvp" && Math.random() < 0.5 ? "red" : "blue";
   pveCleared = false;
-  pveHP = PVE.playerHP;
+  pveHP = diff().playerHP;
   pveHealed = 0;
   pveShots = 0;
   pveHits = 0;
@@ -226,14 +229,14 @@ function buildTanks() {
     ];
     return;
   }
-  tanks = [makeTank({ team: "blue", name: "나", look: "blue", x: WORLD_W * 0.1, hp: pveHP, maxHP: PVE.playerHP, keys: soloKeys() })];
+  tanks = [makeTank({ team: "blue", name: "나", look: "blue", x: WORLD_W * 0.1, hp: pveHP, maxHP: diff().playerHP, keys: soloKeys() })];
   const list = pveStage().enemies;
   for (let i = 0; i < list.length; i++) {
     const e = list[i];
     tanks.push(makeTank({
-      team: "red", name: e.name, look: e.boss ? "boss" : "red", x: WORLD_W * e.x, hp: e.hp,
+      team: "red", name: e.name, look: e.boss ? "boss" : "red", x: WORLD_W * e.x, hp: Math.round(e.hp * diff().enemyHP),
       scale: e.boss ? 1.35 : 1,
-      ai: { aim: e.aim, focus: 1, lastTargetX: null }
+      ai: { aim: e.aim * diff().aim, focus: 1, lastTargetX: null }
     }));
   }
 }
@@ -354,7 +357,7 @@ function afterRoundEnd() {
       return;
     }
     const before = tanks[0].hp;
-    pveHP = Math.min(PVE.playerHP, before + PVE.heal);
+    pveHP = Math.min(diff().playerHP, before + diff().heal);
     pveHealed = pveHP - before;
     roundNumber = roundNumber + 1;
     themeIndex = themeIndex + 1;
@@ -500,6 +503,12 @@ function updateTitle(dt) {
   if (anyPressed(CONFIG.titleLeftKeys)) titleChoice = 0;
   if (anyPressed(CONFIG.titleRightKeys)) titleChoice = 1;
   if (titleChoice !== before) soundSelect();
+  if (titleChoice === 0) {                                     // 혼자 하기를 고르고 있을 때만 난이도 바꿈
+    const d0 = difficulty;
+    if (anyPressed(CONFIG.titleHarderKeys)) difficulty = Math.min(DIFFICULTIES.length - 1, difficulty + 1);
+    if (anyPressed(CONFIG.titleEasierKeys)) difficulty = Math.max(0, difficulty - 1);
+    if (difficulty !== d0) soundSelect();
+  }
   if (anyDown(["ControlLeft", "ControlRight"]) && anyPressed(["Delete"])) {   // 부스 여는 날 연습 기록 지우기: Ctrl + Delete
     ranking = [];
     bestScore = 0;
@@ -509,6 +518,13 @@ function updateTitle(dt) {
   if (anyPressed(["Digit1", "Numpad1"])) { titleChoice = 0; startMatch("pve"); return; }
   if (anyPressed(["Digit2", "Numpad2"])) { titleChoice = 1; startMatch("pvp"); return; }
   if (mouseClicked) {
+    const d = difficultyAt(mouseX, mouseY);                    // 난이도 글자를 누르면 그 난이도로 고르기만 함
+    if (d >= 0) {
+      titleChoice = 0;
+      if (d !== difficulty) soundSelect();
+      difficulty = d;
+      return;
+    }
     const card = titleCardAt(mouseX, mouseY);
     if (card >= 0) {
       titleChoice = card;
