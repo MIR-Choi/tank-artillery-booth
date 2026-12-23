@@ -69,12 +69,72 @@ function finishPveScore() {
   }
   s.total = s.damage + s.accuracy + s.clear + s.hp;
   pveScore = s;
-  bestScore = loadBest();                  // 날짜가 바뀌었으면 0부터
+  ranking = loadRanking();
+  const place = placeInRanking(s.total);
+  rankSlot = s.total > 0 && place < RANK_SIZE ? place : -1;
+  rankPlaced = -1;
+  nameClosedAt = 0;
+  bestScore = Math.max(loadBest(), ranking.length > 0 ? ranking[0].score : 0);   // 날짜가 바뀌었으면 0부터
   pveNewBest = s.total > bestScore;
   if (pveNewBest) {
     bestScore = s.total;
     try { localStorage.setItem(BEST_KEY, JSON.stringify({ day: todayText(), score: s.total })); } catch (e) {}
   }
+}
+
+// ----- 오늘의 랭킹: 혼자 하기 점수 TOP 10을 이름과 함께 (이 컴퓨터의 브라우저에 저장, 날짜가 바뀌면 새로 시작) -----
+const RANK_KEY = "tankRush.rank";
+const RANK_SIZE = 10;
+const NAME_IDLE_TIME = 45;     // 이름을 적다가 이만큼(초) 아무것도 안 하면 건너뜀
+function loadRanking() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(RANK_KEY));
+    if (saved !== null && saved.day === todayText() && Array.isArray(saved.list)) return saved.list;
+  } catch (e) {}
+  return [];
+}
+let ranking = loadRanking();
+let rankSlot = -1;             // 이번 점수가 들어갈 순위 (0 = 1위). 순위 밖이거나 건너뛰면 -1
+let rankPlaced = -1;           // 이름을 적어서 실제로 들어간 순위
+let nameOpen = false;          // 이름 입력칸이 떠 있는지
+let nameIdle = 0;
+let nameClosedAt = 0;          // 이름 입력을 끝낸 결과 화면 시각 (이때부터 다시 키를 받음)
+function placeInRanking(score) {
+  let i = 0;
+  while (i < ranking.length && ranking[i].score >= score) i++;
+  return i;
+}
+function openNameInput() {
+  nameOpen = true;
+  nameIdle = 0;
+  nameInput.value = "";
+  layoutNameInput();
+  nameInput.style.display = "block";
+  nameInput.focus();
+}
+function closeNameInput() {
+  nameOpen = false;
+  nameEnterPending = false;
+  nameInput.style.display = "none";
+  nameInput.blur();
+  nameClosedAt = stateTime;
+}
+function submitName() {
+  if (!nameOpen) return;
+  const name = nameInput.value.replace(/\s+/g, " ").trim().slice(0, 8) || "익명";
+  ranking = loadRanking();
+  const i = placeInRanking(pveScore.total);
+  ranking.splice(i, 0, { name: name, score: pveScore.total, clear: pveCleared });
+  if (ranking.length > RANK_SIZE) ranking.length = RANK_SIZE;
+  try { localStorage.setItem(RANK_KEY, JSON.stringify({ day: todayText(), list: ranking })); } catch (e) {}
+  rankPlaced = i < RANK_SIZE ? i : -1;
+  closeNameInput();
+  soundSelect();
+}
+function skipName() {
+  if (!nameOpen) return;
+  rankSlot = -1;
+  closeNameInput();
 }
 
 // 맵 순서: 게임마다 섞음 (같은 맵이 연달아 나오지 않고, 몇 판 해도 골고루)
@@ -99,10 +159,12 @@ function shooter() {
 }
 
 function setState(s) {
+  if (nameOpen) closeNameInput();
   state = s;
   stateTime = 0;
   resetCelebration();
   if (s === "title") {             // 게임에서 쓰던 연출은 지움 (타이틀은 화면 좌표라 섞이면 이상해 보임)
+    ranking = loadRanking();       // 날짜가 바뀌었으면 빈 랭킹
     particles = [];
     windStreaks = [];
     rings = [];
@@ -414,9 +476,18 @@ function update(dt) {
     updateCelebration(dt);
     updateCamera(realDt);
     if (gameMode === "pvp" || pveCleared) updateConfetti(dt);
-    if (stateTime > CONFIG.inputLockTime && (anyPressed(CONFIG.startKeys) || mouseClicked)) {
+    // 오늘 TOP 10에 들면 점수가 다 올라간 뒤 이름을 물어봄
+    if (gameMode === "pve" && rankSlot >= 0 && rankPlaced < 0 && !nameOpen && stateTime > 1.6) openNameInput();
+    if (nameOpen) {
+      if (document.activeElement !== nameInput) nameInput.focus();     // 화면을 눌러도 계속 적을 수 있게
+      nameIdle = nameIdle + realDt;
+      if (nameIdle > NAME_IDLE_TIME) skipName();
+      return;
+    }
+    const since = stateTime - nameClosedAt;
+    if (since > CONFIG.inputLockTime && (anyPressed(CONFIG.startKeys) || mouseClicked)) {
       startMatch(gameMode);
-    } else if (anyPressed(CONFIG.backKeys) || stateTime > CONFIG.resultIdleTime) {
+    } else if (anyPressed(CONFIG.backKeys) || since > CONFIG.resultIdleTime) {
       setState("title");
     }
   }
@@ -429,6 +500,12 @@ function updateTitle(dt) {
   if (anyPressed(CONFIG.titleLeftKeys)) titleChoice = 0;
   if (anyPressed(CONFIG.titleRightKeys)) titleChoice = 1;
   if (titleChoice !== before) soundSelect();
+  if (anyDown(["ControlLeft", "ControlRight"]) && anyPressed(["Delete"])) {   // 부스 여는 날 연습 기록 지우기: Ctrl + Delete
+    ranking = [];
+    bestScore = 0;
+    try { localStorage.removeItem(RANK_KEY); localStorage.removeItem(BEST_KEY); } catch (e) {}
+    soundSelect();
+  }
   if (anyPressed(["Digit1", "Numpad1"])) { titleChoice = 0; startMatch("pve"); return; }
   if (anyPressed(["Digit2", "Numpad2"])) { titleChoice = 1; startMatch("pvp"); return; }
   if (mouseClicked) {

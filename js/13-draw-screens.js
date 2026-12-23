@@ -586,11 +586,40 @@ function drawTitle() {
   ctx.fillStyle = ACCENT;
   ctx.fillRect(ux - 26, c0.y + 92, 52, 2);
 
+  drawTitleRanking();
+
   const pulse = 0.55 + 0.45 * Math.sin(now / 320);
   ctx.globalAlpha = pulse;
   richLine([["← →", true], ["  고르기            ", false], ["Space", true], ["  시작", false]], SCREEN_W / 2, 604, 15);
   ctx.globalAlpha = 1;
   txt("1 · 2 키나 클릭으로도 시작        F 전체화면        M 소리        P 일시정지", SCREEN_W / 2, 690, 11, UI_FAINT, "center", false);
+}
+
+// 타이틀 왼쪽: 오늘의 랭킹 TOP 5 (지나가던 사람도 보고 도전하고 싶게)
+function drawTitleRanking() {
+  const x = 84, right = 330, y0 = 150;
+  caps("TODAY TOP 5", x, y0, UI_DIM, "left", 11);
+  ctx.fillStyle = ACCENT;
+  ctx.fillRect(x, y0 + 14, 24, 2);
+  if (ranking.length === 0) {
+    txt("아직 기록이 없어요", x, y0 + 46, 14, UI_TEXT, "left", 600);
+    txt("혼자 하기로 첫 1등이 되어 보세요", x, y0 + 70, 12, UI_DIM, "left", false);
+    return;
+  }
+  const n = Math.min(5, ranking.length);
+  for (let i = 0; i < n; i++) {
+    const r = ranking[i];
+    const y = y0 + 46 + i * 30;
+    const top = i === 0;
+    num(String(i + 1), x, y, top ? 17 : 14, top ? ACCENT : UI_FAINT, "left", 600);
+    txt(r.name, x + 30, y, top ? 16 : 15, top ? "#ffffff" : UI_TEXT, "left", top ? 700 : 600);
+    if (r.clear) caps("CLEAR", x + 38 + txtWidth(r.name, top ? 16 : 15, top ? 700 : 600), y + 1, ACCENT, "left", 8);
+    num(String(r.score), right, y, top ? 17 : 15, top ? ACCENT : UI_DIM, "right", top ? 600 : 300);
+    if (i < n - 1) {
+      ctx.fillStyle = "rgba(255, 255, 255, 0.06)";
+      ctx.fillRect(x, y + 15, right - x, 1);
+    }
+  }
 }
 
 function drawModeOption(i, title, line1, line2, keys) {
@@ -669,6 +698,24 @@ function drawResult() {
         caps("TODAY BEST  " + bestScore, mid, cy + 92, UI_FAINT, "center", 11);
       }
     }
+    // 오늘 TOP 10에 들었으면 이름 적기 → 적고 나면 몇 위인지
+    if (nameOpen) {
+      txt("오늘 " + (rankSlot + 1) + "위!  랭킹에 올릴 이름을 적어 주세요", mid, 538, 16, ACCENT, "center", 700);
+      const blink = 0.5 + 0.5 * Math.sin(performance.now() / 260);
+      ctx.fillStyle = UI_LINE;
+      ctx.fillRect(mid - 130, 598, 260, 1.5);
+      ctx.globalAlpha = a * (0.5 + 0.5 * blink);
+      ctx.fillStyle = ACCENT;
+      ctx.fillRect(mid - 40, 598, 80, 1.5);
+      ctx.globalAlpha = a;
+    } else if (rankPlaced >= 0) {
+      const r = ranking[rankPlaced];
+      const pop = easeOut(clamp((stateTime - nameClosedAt) / 0.3, 0, 1));
+      ctx.globalAlpha = a * pop;
+      caps("TODAY RANK", mid, 548, UI_FAINT, "center", 10);
+      txt((rankPlaced + 1) + "위   " + (r ? r.name : ""), mid, 576, 26 + (1 - pop) * 8, ACCENT, "center", 700, 1);
+      ctx.globalAlpha = a;
+    }
   } else {
     headline("WINNER", teamName(matchWinner) + " 최종 승리", null, 226 + rise, ACCENT, LOOKS[matchWinner].light, 58);
     drawScoreLine(mid, 330 + rise, 76);
@@ -681,9 +728,11 @@ function drawResult() {
     }
   }
 
-  if (stateTime > CONFIG.inputLockTime) {
+  if (nameOpen) {
+    richLine([["Enter", true], ["  저장              ", false], ["Esc", true], ["  건너뛰기", false]], mid, 628, 13);
+  } else if (stateTime - nameClosedAt > CONFIG.inputLockTime) {
     ctx.globalAlpha = a * (0.55 + 0.45 * Math.sin(performance.now() / 320));
-    richLine([["Space", true], ["  다시 하기              ", false], ["Esc", true], ["  처음 화면", false]], mid, 614, 15);
+    richLine([["Space", true], ["  다시 하기              ", false], ["Esc", true], ["  처음 화면", false]], mid, rankPlaced >= 0 ? 628 : 614, 15);
   }
   ctx.globalAlpha = 1;
 }
