@@ -15,8 +15,8 @@ function randomNormal() {
 function simulateMiss(t, angleDeg, power, facing, target) {
   const a = aimToRadians(angleDeg, facing);
   const p = tankPivot(t);
-  let x = p.x + Math.cos(a) * 32 * t.scale;
-  let y = p.y - Math.sin(a) * 32 * t.scale;
+  let x = p.x + Math.cos(a) * TANK_BARREL * t.scale;
+  let y = p.y - Math.sin(a) * TANK_BARREL * t.scale;
   const speed = CONFIG.shotSpeedMax * power / 100;
   let vx = Math.cos(a) * speed;
   let vy = -Math.sin(a) * speed;

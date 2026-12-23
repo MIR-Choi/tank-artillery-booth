@@ -97,7 +97,7 @@ function barrelAngle(t) {
 function tankMuzzle(t) {
   const p = tankPivot(t);
   const a = barrelAngle(t);
-  return { x: p.x + Math.cos(a) * 32 * t.scale, y: p.y - Math.sin(a) * 32 * t.scale };
+  return { x: p.x + Math.cos(a) * TANK_BARREL * t.scale, y: p.y - Math.sin(a) * TANK_BARREL * t.scale };   // 포신 끝 (포신 길이는 12-draw-world.js)
 }
 
 // 땅이 파이면 떨어지기
