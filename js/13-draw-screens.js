@@ -388,11 +388,13 @@ function drawTurnNotice(text, t) {
 // ----------------------------------------------------------------
 // 화면별 그리기
 // ----------------------------------------------------------------
-function drawPlayScene() {
+// hideHud: 결과 화면에서는 위쪽 체력·바람·맵 이름 등을 숨겨서 깔끔하게
+function drawPlayScene(hideHud) {
   const theme = currentTheme();
   drawBackground(theme);
   beginWorld();
   drawTerrain(theme);
+  drawGrass(theme);
   drawCrates();
   drawFieldWorld();
   const aiming = state === "play" && phase === "aim" ? turnTank : null;
@@ -417,6 +419,7 @@ function drawPlayScene() {
     ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
   }
   drawFloaters();
+  if (hideHud === true) return;
   drawShellMarker();
   drawHUD();
   drawAimPanel();
@@ -482,6 +485,7 @@ function drawBossWarning(fade) {
 function drawRoundEnd() {
   drawPlayScene();
   dimScreen(0.42 * easeOut(stateTime / 0.3));
+  drawCelebration();
   ctx.globalAlpha = easeOut(stateTime / 0.3);
   const rise = (1 - easeOut(stateTime / 0.4)) * 12;
   if (gameMode === "pve") {
@@ -563,7 +567,7 @@ function drawTitle() {
 
   // 제목
   caps("TURN-BASED ARTILLERY", SCREEN_W / 2, 128, UI_DIM, "center", 12);
-  txt("탱크 포격전", SCREEN_W / 2, 192, 80, "#ffffff", "center", 700, 6);
+  txt("탱크 러시", SCREEN_W / 2, 192, 80, "#ffffff", "center", 700, 6);
   ctx.fillStyle = ACCENT;
   ctx.fillRect(SCREEN_W / 2 - 20, 246, 40, 2);
   txt("각도와 힘, 바람까지 읽어서 상대 탱크를 맞혀라", SCREEN_W / 2, 276, 16, UI_DIM, "center", false);
@@ -612,8 +616,9 @@ function drawModeOption(i, title, line1, line2, keys) {
 // 결과
 // ----------------------------------------------------------------
 function drawResult() {
-  drawPlayScene();
-  dimScreen(0.74);
+  drawPlayScene(true);
+  dimScreen(0.64);
+  drawCelebration();
   const a = easeOut(stateTime / 0.35);
   const rise = (1 - a) * 16;
   ctx.globalAlpha = a;

@@ -342,7 +342,10 @@ function explode(s) {
       if (EVENTS.knockback > 0) {
         let dir = Math.sign(dx);
         if (Math.abs(dx) < 3) dir = lastShooter !== null && lastShooter !== t ? Math.sign(t.x - lastShooter.x) || 1 : (Math.random() < 0.5 ? -1 : 1);
-        const push = EVENTS.knockback * (1 - ratio) * Math.sqrt(big);
+        let push = EVENTS.knockback * (1 - ratio) * Math.sqrt(big);
+        // 전장 끝 쪽으로 밀릴 때는 끝에 가까울수록 약하게 (두 탱크가 양 끝으로 밀려 서로 포탄이 안 닿는 일이 없게)
+        const toEdge = dir < 0 ? t.x : WORLD_W - t.x;
+        push = push * clamp((toEdge - 150) / 250, 0, 1);
         t.vx = clamp(t.vx + dir * push, -420, 420);
         if (t.y >= groundY(t.x) - 0.5) {
           t.y = t.y - 1;

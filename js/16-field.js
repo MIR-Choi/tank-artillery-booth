@@ -20,7 +20,7 @@ const PORTAL_COOL = 0.25;      // 포탈에서 나온 직후 이 시간(초) 동
 const FIELD_INFO = {
   meteor:    { name: "운석 소나기",    label: "METEOR SHOWER", desc: "빨간 표시를 조심하세요!",      color: "#ff8a5c" },
   lightning: { name: "낙뢰",          label: "LIGHTNING",     desc: "번개가 내리쳐요!",              color: "#ffe066" },
-  quake:     { name: "지진",          label: "EARTHQUAKE",    desc: "땅 모양이 바뀌어요!",           color: "#d9b38c" },
+  quake:     { name: "지진",          label: "EARTHQUAKE",    desc: "땅 모양이 크게 바뀌어요!",           color: "#d9b38c" },
   vortex:    { name: "중력 소용돌이",  label: "GRAVITY VORTEX", desc: "포탄이 소용돌이 쪽으로 휘어요!", color: "#c39bff" },
   portal:    { name: "포탈",          label: "PORTALS",       desc: "들어간 포탄이 다른 포탈에서 나와요!", color: "#5ce1e6" }
 };
@@ -208,23 +208,116 @@ function updateLightning(e, dt) {
 }
 
 // ----- 지진 -----
-function setupQuake() {
-  // 땅 전체를 더하고 뺄 모양 (부드러운 물결 3개를 겹침)
-  const d = new Float32Array(WORLD_W + 1);
-  const waves = [];
-  for (let i = 0; i < 3; i++) waves.push({ a: rand(0.4, 1), f: rand(2, 6), p: rand(0, Math.PI * 2) });
-  for (let x = 0; x <= WORLD_W; x++) {
-    let v = 0;
-    for (let i = 0; i < waves.length; i++) v = v + waves[i].a * Math.sin(x / WORLD_W * Math.PI * 2 * waves[i].f + waves[i].p);
-    d[x] = v / 2 * FIELD.quakeHeight;
+// 탱크에서 떨어진 x 자리 (단층·봉우리가 탱크 바로 밑에 생기지 않게)
+function quakeSpot(lo, hi, gap) {
+  for (let tries = 0; tries < 40; tries++) {
+    const x = rand(WORLD_W * lo, WORLD_W * hi);
+    if (tanks.every(function (t) { return t.dead || Math.abs(t.x - x) > gap; })) return x;
   }
+  return rand(WORLD_W * lo, WORLD_W * hi);
+}
+// 지진 종류 (매번 바로 전과 다른 것)
+const QUAKE_TYPES = [
+  { id: "uplift", name: "지진 · 융기",    desc: "땅이 솟아올라 산이 생겨요!" },
+  { id: "sink",   name: "지진 · 함몰",    desc: "땅이 푹 꺼져요!" },
+  { id: "fault",  name: "지진 · 단층",    desc: "땅이 갈라져 절벽이 생겨요!" },
+  { id: "invert", name: "지진 · 대격변",  desc: "언덕과 골짜기가 뒤바뀌어요!" },
+  { id: "ripple", name: "지진 · 땅 물결", desc: "땅이 물결처럼 울퉁불퉁해져요!" },
+  { id: "tilt",   name: "지진 · 기울어짐", desc: "한쪽은 솟고 한쪽은 꺼져요!" },
+  { id: "mega",   name: "대지진",         desc: "땅 모양이 크게 바뀌어요!" }
+];
+let lastQuakeType = "";
+
+// 두 편 탱크 사이 땅이 탱크보다 얼마나 높이 솟아 있는지 (클수록 포탄이 산에 막힘)
+function middleWallHeight() {
+  const blue = aliveTanks("blue"), red = aliveTanks("red");
+  if (blue.length === 0 || red.length === 0) return 0;
+  const a = Math.min(blue[0].x, red[0].x) + 60, b = Math.max(blue[0].x, red[0].x) - 60;
+  const tankY = Math.max(blue[0].y, red[0].y);             // 더 낮은 쪽 탱크 기준
+  let top = SCREEN_H;
+  for (let x = Math.round(a); x <= b; x += 4) top = Math.min(top, groundY(x));
+  return tankY - top;
+}
+
+function setupQuake() {
+  const tall = middleWallHeight() > 200;                    // 가운데가 이미 높은 벽이면 더 솟게 하지 않음 (라운드가 끝없이 길어지지 않게)
+  const list = QUAKE_TYPES.filter(function (q) { return q.id !== lastQuakeType && !(tall && q.id === "uplift"); });
+  const type = list[Math.floor(Math.random() * list.length)];
+  lastQuakeType = type.id;
+  const H = FIELD.quakeHeight;
+  const d = new Float32Array(WORLD_W + 1);              // 땅에 더할 높이 (+ = 솟음)
+  const spots = [];                                     // 흙먼지·돌이 크게 튀는 자리
+
+  // 공통 재료
+  function waves(amp, fMin, fMax, n) {                  // 부드러운 물결 n개 겹치기
+    const w = [];
+    for (let i = 0; i < n; i++) w.push({ a: rand(0.4, 1), f: rand(fMin, fMax), p: rand(0, Math.PI * 2) });
+    for (let x = 0; x <= WORLD_W; x++) {
+      let v = 0;
+      for (let i = 0; i < n; i++) v = v + w[i].a * Math.sin(x / WORLD_W * Math.PI * 2 * w[i].f + w[i].p);
+      d[x] = d[x] + v / n * 1.6 * amp;
+    }
+  }
+  function bump(cx, h, w) {                             // 봉우리(+) / 구덩이(-)
+    for (let x = 0; x <= WORLD_W; x++) d[x] = d[x] + h * Math.exp(-((x - cx) / w) * ((x - cx) / w));
+    spots.push(cx);
+  }
+  function fault(cx, h, w) {                            // 한쪽이 통째로 솟거나 꺼지는 계단
+    for (let x = 0; x <= WORLD_W; x++) {
+      const u = clamp((x - cx) / w * 0.5 + 0.5, 0, 1);
+      d[x] = d[x] + (u * u * (3 - 2 * u) - 0.5) * h;
+    }
+    spots.push(cx);
+  }
+  const sign = function () { return Math.random() < 0.5 ? 1 : -1; };
+
+  if (type.id === "uplift") {
+    bump(quakeSpot(0.3, 0.7, 150), rand(1.2, 1.6) * H, rand(110, 170));
+    waves(H * 0.25, 1, 3, 2);
+  } else if (type.id === "sink") {
+    bump(quakeSpot(0.25, 0.75, 140), -rand(1.0, 1.3) * H, rand(80, 130));
+    if (Math.random() < 0.5) bump(quakeSpot(0.2, 0.8, 140), -rand(0.6, 0.9) * H, rand(60, 100));
+    waves(H * 0.2, 1, 3, 2);
+  } else if (type.id === "fault") {
+    fault(quakeSpot(0.3, 0.7, 100), sign() * rand(0.9, 1.25) * H, 26);
+    if (Math.random() < 0.5) fault(quakeSpot(0.2, 0.8, 100), sign() * rand(0.5, 0.8) * H, 22);
+    waves(H * 0.2, 1, 3, 2);
+  } else if (type.id === "invert") {
+    // 지금 땅을 부드럽게 한 모양을 기준으로 위아래를 뒤집음 (높던 곳은 내려가고 낮던 곳은 올라옴)
+    let mean = 0;
+    for (let x = 0; x <= WORLD_W; x++) mean = mean + ground[x];
+    mean = mean / (WORLD_W + 1);
+    for (let x = 0; x <= WORLD_W; x++) {
+      let sum = 0, n = 0;
+      for (let k = -30; k <= 30; k += 6) { const i = clamp(x + k, 0, WORLD_W); sum = sum + ground[i]; n++; }
+      d[x] = d[x] + 1.7 * (sum / n - mean);
+    }
+    spots.push(WORLD_W * 0.35, WORLD_W * 0.65);
+  } else if (type.id === "ripple") {
+    waves(H * 0.32, 4, 7, 3);
+    spots.push(WORLD_W * 0.3, WORLD_W * 0.7);
+  } else if (type.id === "tilt") {
+    const s = sign() * rand(1.0, 1.4) * H;
+    for (let x = 0; x <= WORLD_W; x++) d[x] = d[x] + (x / WORLD_W - 0.5) * 2 * s * 0.85;
+    waves(H * 0.25, 1, 3, 2);
+    spots.push(s > 0 ? WORLD_W * 0.85 : WORLD_W * 0.15);
+  } else {                                              // 대지진: 큰 물결 + 단층 + 봉우리/구덩이
+    waves(H * 0.5, 1, 3.5, 3);
+    fault(quakeSpot(0.3, 0.7, 90), sign() * rand(0.5, 0.8) * H, 22);
+    bump(quakeSpot(0.3, 0.7, 130), (Math.random() < 0.6 && !tall ? 1 : -0.8) * rand(0.8, 1.2) * H, rand(90, 150));
+  }
+
   fieldEvent.delta = d;
+  fieldEvent.spots = spots;
+  fieldEvent.name = type.name;
+  fieldEvent.desc = type.desc;
   fieldEvent.applied = 0;
-  fieldEvent.steps = 6;
+  fieldEvent.steps = 8;
 }
 function updateQuake(e, dt) {
   // 1초 동안 여섯 번에 나눠서 땅을 움직임 (흔들릴 때마다 우르릉)
-  const due = Math.min(e.steps, Math.floor((e.t - 0.9) / 0.18) + 1);
+  // 1.3초 동안 여덟 번에 나눠서 땅을 움직임 (흔들릴 때마다 우르릉, 갈라진 자리에서 흙먼지와 돌이 튐)
+  const due = Math.min(e.steps, Math.floor((e.t - 0.9) / 0.16) + 1);
   while (e.applied < due) {
     e.applied = e.applied + 1;
     for (let x = 0; x <= WORLD_W; x++) {
@@ -232,15 +325,29 @@ function updateQuake(e, dt) {
       ground[x] = clamp(ground[x] - v, 170, GROUND_LIMIT);
       groundOriginal[x] = groundOriginal[x] - v;
     }
+    relaxSlopes(0, WORLD_W);
     markTerrainDirty(0, WORLD_W);
-    shake(0.3, 9);
-    noise(0.35, 0.35, 180);
-    for (let k = 0; k < 10; k++) {
+    shake(0.35, 14);
+    camKick(rand(-6, 6), rand(3, 7));
+    noise(0.4, 0.45, 160);
+    tone(45, 0.4, "sine", 0.4, 30);
+    for (let k = 0; k < 12; k++) {
       const x = rand(0, WORLD_W);
       addSmoke(x, groundY(x) - 2, rand(-20, 20), rand(-30, -8), rand(0.6, 1.1), rand(6, 11), "rgba(150, 130, 110, 0.35)");
     }
+    for (let s = 0; s < e.spots.length; s++) {             // 단층·봉우리·구덩이 자리
+      const cx = e.spots[s];
+      for (let k = 0; k < 7; k++) {
+        const x = clamp(cx + rand(-40, 40), 0, WORLD_W);
+        addSmoke(x, groundY(x) - 4, rand(-50, 50), rand(-70, -20), rand(0.8, 1.4), rand(10, 18), "rgba(140, 120, 100, 0.45)");
+      }
+      for (let k = 0; k < 4; k++) {
+        const x = clamp(cx + rand(-30, 30), 0, WORLD_W);
+        addChunk(x, groundY(x) - 4, rand(-120, 120), rand(-320, -160), rand(0.8, 1.3), rand(3, 6), k % 2 === 0 ? currentTheme().dirtTop : currentTheme().dirtBottom);
+      }
+    }
   }
-  if (e.applied >= e.steps && e.t > 0.9 + e.steps * 0.18 + 0.6) e.done = true;
+  if (e.applied >= e.steps && e.t > 0.9 + e.steps * 0.16 + 0.6) e.done = true;
 }
 
 // ----- 중력 소용돌이 -----
@@ -502,6 +609,6 @@ function drawFieldBanner() {
   const fade = Math.min(easeOut(e.t / 0.25), clamp((2.0 - e.t) / 0.4, 0, 1));
   ctx.globalAlpha = fade;
   const rise = (1 - easeOut(e.t / 0.4)) * 12;
-  headline(info.label, info.name, info.desc, 250 + rise, info.color, UI_TEXT, 46);
+  headline(info.label, e.name || info.name, e.desc || info.desc, 250 + rise, info.color, UI_TEXT, 46);   // 지진은 종류마다 이름이 다름
   ctx.globalAlpha = 1;
 }

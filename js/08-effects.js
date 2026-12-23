@@ -217,11 +217,12 @@ function updateMapFeature(dt) {
 
 // 결과 화면 색종이 (1초에 약 30개, 지금 보이는 하늘 위쪽에서)
 function updateConfetti(dt) {
-  if (Math.random() < dt * 30) {
+  if (Math.random() < dt * 34 && confetti.length < 220) {   // 빙글빙글 돌며 팔랑팔랑 떨어지는 종이 조각 (그리기는 15-events.js)
     const wx = cam.x + rand(-SCREEN_W / 2, SCREEN_W / 2) / cam.zoom;
     const topY = SCREEN_H - SCREEN_H / cam.zoom - 20;      // 화면 맨 위의 월드 y
-    addParticle(wx, topY, rand(-40, 40), rand(60, 140), 4, rand(3, 6),
-      CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)], 30);
+    confetti.push({ x: wx, y: topY, vy: rand(50, 90), t: rand(0, 6), sway: rand(20, 45), swayF: rand(1.5, 3),
+      rot: rand(0, 6), spin: rand(-4, 4), flip: rand(0, 6), flipF: rand(5, 10), w: rand(5, 8), h: rand(3, 4.5),
+      color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)] });
   }
 }
 const CONFETTI_COLORS = ["#ffd60a", "#ff3b2f", "#1f7bff", "#4cd964", "#ffffff"];

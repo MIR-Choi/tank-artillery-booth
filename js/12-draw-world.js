@@ -794,6 +794,14 @@ function refreshTerrainCanvas(theme) {
     c.fill();
   }
 
+  // (6-0) 바퀴 자국: 풀이 눌려 어둡게 (같은 x에 여러 번 지나가면 더 진해짐)
+  c.fillStyle = "rgba(15, 10, 6, 0.28)";
+  for (let i = 0; i < trackMarks.length; i++) {
+    const x = trackMarks[i];
+    if (x < px0 || x > px1) continue;
+    c.fillRect(x - 1.5, ground[x] - 0.5, 3, 4.5);
+  }
+
   // (6-1) 땅 위에 놓인 바위 (평평한 곳에만. 같은 x에는 늘 같은 바위라 일부만 다시 그려도 이어짐)
   for (let x = px0 - (px0 % 9); x <= px1; x += 9) {
     if (x < 20 || x > WORLD_W - 20) continue;
@@ -837,6 +845,60 @@ function refreshTerrainCanvas(theme) {
 
   terrainDirtyX0 = WORLD_W + 1;
   terrainDirtyX1 = -1;
+}
+
+// 바람에 흔들리는 풀잎과 작은 꽃 (풀이 있는 맵만. 매 프레임 지금 땅 높이에 맞춰 그려서 파이면 같이 사라짐)
+const FLOWER_COLORS = ["#fff4d6", "#ffd166", "#ff9ecb", "#b8e0ff"];
+const grassShades = new Map();
+function grassShade(theme) {                                // 어두운 풀잎 색 (풀색을 35% 어둡게)
+  let c = grassShades.get(theme.grass);
+  if (c === undefined) {
+    c = mixRGB(hexRGB(theme.grass), [0, 0, 0], 0.35);
+    grassShades.set(theme.grass, c);
+  }
+  return c;
+}
+function drawGrass(theme) {
+  if (!theme.tufts || !bloomOn) return;                     // 느린 컴퓨터라 블룸이 저절로 꺼지면 이것도 같이 끔
+  const half = SCREEN_W / 2 / cam.zoom;
+  const step = cam.zoom < 0.85 ? 10 : 7;                    // 멀리서 볼 땐 듬성듬성 (작아서 차이가 안 보이고 빠름)
+  const x0 = Math.max(3, Math.floor((cam.x - half) / step) * step);
+  const x1 = Math.min(WORLD_W - 3, cam.x + half);
+  const now = performance.now() / 1000;
+  const lean = clamp(wind / CONFIG.windMax, -1, 1);        // 바람 쪽으로 눕는 정도
+  const flowers = theme.ambient === "firefly" && !theme.moon;
+  const light = [], dark = [], blooms = [];
+  for (let x = x0; x <= x1; x += step) {
+    const r = hash01(x * 3.31 + 1.7);
+    if (r > 0.42) continue;
+    const g0 = ground[x - 3], g1 = ground[x + 3];
+    if (Math.abs(g1 - g0) > 7) continue;                   // 가파른 곳은 풀이 없음
+    const gy = ground[x] + 1;
+    const n = 2 + Math.floor(r * 5) % 2;
+    for (let k = 0; k < n; k++) {
+      const bx = x + (k - 1) * 2.2;
+      const h = 7 + hash01(x * 1.3 + k * 7.1) * 9;
+      const sway = Math.sin(now * 2.4 + x * 0.045 + k) * (0.15 + Math.abs(lean) * 0.25);
+      const tipX = bx + (lean * 0.65 + sway) * h;
+      (k % 2 === 0 ? light : dark).push(bx, gy, bx + (lean * 0.2 + sway * 0.4) * h, gy - h * 0.6, tipX, gy - h * (1 - Math.abs(lean) * 0.25));
+      if (flowers && k === 0 && r < 0.05) blooms.push(tipX, gy - h * (1 - Math.abs(lean) * 0.25), FLOWER_COLORS[Math.floor(hash01(x * 9.7) * 4)]);
+    }
+  }
+  ctx.lineWidth = 1.4;
+  const sets = [[light, theme.grass], [dark, grassShade(theme)]];
+  for (let s = 0; s < 2; s++) {
+    const a = sets[s][0];
+    ctx.strokeStyle = sets[s][1];
+    ctx.beginPath();
+    for (let i = 0; i < a.length; i += 6) { ctx.moveTo(a[i], a[i + 1]); ctx.quadraticCurveTo(a[i + 2], a[i + 3], a[i + 4], a[i + 5]); }
+    ctx.stroke();
+  }
+  for (let i = 0; i < blooms.length; i += 3) {
+    ctx.fillStyle = blooms[i + 2];
+    ctx.beginPath();
+    ctx.arc(blooms[i], blooms[i + 1], 1.9, 0, Math.PI * 2);
+    ctx.fill();
+  }
 }
 
 function drawTerrain(theme) {

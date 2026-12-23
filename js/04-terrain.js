@@ -12,6 +12,14 @@ let terrainDirtyX0 = 0;
 let terrainDirtyX1 = WORLD_W;
 let terrainFeature = null;  // 맵 특별 장식 자리 (화산 분화구 등)
 let scorches = [];          // 폭발로 그을린 자국 { x, y, r, born(생긴 시각) }
+let trackMarks = [];        // 탱크가 지나간 바퀴 자국 (x 위치들)
+function addTrackMark(x) {
+  x = Math.round(x);
+  if (x < 1 || x > WORLD_W - 1) return;
+  if (trackMarks.length > 900) trackMarks.shift();
+  trackMarks.push(x);
+  markTerrainDirty(x - 3, x + 3);
+}
 function markTerrainDirty(x0, x1) {
   terrainDirtyX0 = Math.min(terrainDirtyX0, Math.max(0, Math.floor(x0)));
   terrainDirtyX1 = Math.max(terrainDirtyX1, Math.min(WORLD_W, Math.ceil(x1)));
@@ -67,9 +75,11 @@ function makeTerrain(theme, spawnXs) {
       ground[x] = ground[x] * (1 - t) + flat * t;
     }
   }
+  relaxSlopes(0, WORLD_W);                                   // 너무 가파른 벽은 비탈로 (어느 맵이든 탱크가 오를 수 있게)
   groundOriginal.set(ground);
   terrainFeature = shape === "volcano" ? { kind: "volcano", x: midX } : null;
   scorches = [];
+  trackMarks = [];
   markTerrainDirty(0, WORLD_W);
 }
 
@@ -127,6 +137,38 @@ function groundY(x) {
 
 // (cx, cy)를 중심으로 반지름 r만큼 땅을 파기.
 // 원보다 위에 있던 흙은 아래로 무너져 내린 것처럼 처리한다.
+// 흙 미끄러짐: 옆 칸과 높이 차이가 maxD보다 크면(너무 가파르면) 높은 쪽 흙이 낮은 쪽으로 흘러내림.
+// 흙 양은 그대로라서 구덩이 가장자리가 수직 벽 대신 가파른 비탈이 됨 → 탱크가 기어 올라갈 수 있음
+const SOIL_MAX_SLOPE = 1.9;     // 약 62도 (탱크가 오를 수 있는 경사 CONFIG.maxClimb보다 조금 낮게)
+function relaxSlopes(x0, x1) {
+  x0 = Math.max(0, Math.floor(x0));
+  x1 = Math.min(WORLD_W - 1, Math.ceil(x1));
+  const m = SOIL_MAX_SLOPE;
+  for (let it = 0; it < 120; it++) {
+    let moved = false;
+    const forward = it % 2 === 0;                           // 앞뒤로 번갈아 훑으면 빨리 고르게 됨
+    for (let k = x0; k <= x1; k++) {
+      const x = forward ? k : x0 + x1 - k;
+      const d = ground[x + 1] - ground[x];                  // + = 오른쪽이 더 낮음
+      if (d > m + 0.01) {
+        const e = (d - m) / 2;
+        ground[x] = ground[x] + e;
+        ground[x + 1] = ground[x + 1] - e;
+        moved = true;
+      } else if (d < -m - 0.01) {
+        const e = (-d - m) / 2;
+        ground[x] = ground[x] - e;
+        ground[x + 1] = ground[x + 1] + e;
+        moved = true;
+      }
+    }
+    if (!moved) break;
+  }
+  // 마무리: 그래도 남은 가파른 곳은 낮은 쪽을 살짝 메워서 어디든 경사가 m 이하가 되게 (아주 깊은 구덩이용)
+  for (let x = x0 + 1; x <= x1 + 1; x++) ground[x] = Math.min(ground[x], ground[x - 1] + m);
+  for (let x = x1; x >= x0; x--) ground[x] = Math.min(ground[x], ground[x + 1] + m);
+}
+
 function carveCrater(cx, cy, r) {
   const x0 = Math.max(0, Math.floor(cx - r));
   const x1 = Math.min(WORLD_W, Math.ceil(cx + r));
@@ -140,6 +182,7 @@ function carveCrater(cx, cy, r) {
       ground[x] = Math.min(GROUND_LIMIT, ground[x] + removed);
     }
   }
+  relaxSlopes(x0 - 40, x1 + 40);
   scorches.push({ x: cx, y: cy, r: r, born: performance.now() });
-  markTerrainDirty(x0 - r * 0.5, x1 + r * 0.5);
+  markTerrainDirty(x0 - Math.max(r * 0.5, 44), x1 + Math.max(r * 0.5, 44));
 }

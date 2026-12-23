@@ -123,7 +123,7 @@ function updateTankSlide(t, dt) {
   const onGround = t.y >= groundY(t.x) - 0.5;
   const step = t.vx * dt;
   const newX = clamp(t.x + step, 20, WORLD_W - 20);
-  if (onGround && Math.abs(step) > 0 && (groundY(t.x) - groundY(newX)) / Math.abs(step) > CONFIG.maxClimb * 1.5) {
+  if (onGround && Math.abs(step) > 0 && climbSlope(t, Math.sign(t.vx)) > CONFIG.maxClimb * 1.3) {
     t.vx = 0;                                                 // 벽에 쿵
     return;
   }
@@ -139,16 +139,29 @@ function updateTankSlide(t, dt) {
   updateTilt(t);
 }
 
+// 탱크 앞쪽 경사 (앞 12픽셀 평균, + = 오르막)
+function climbSlope(t, dir) {
+  const look = 12 * t.scale;
+  return (groundY(t.x) - groundY(t.x + dir * look)) / look;
+}
+
 // 지금 차례인 탱크가 좌우로 움직이기
 function moveTank(t, dir, dt) {
   if (t.fuel <= 0) return;
   t.facing = dir;
-  const step = Math.min(CONFIG.moveSpeed * dt, t.fuel);
+  // 앞쪽 경사는 몇 픽셀 앞까지의 '평균'으로 봄 (폭발 자국 등으로 울퉁불퉁한 픽셀 하나에 걸려 멈추지 않게)
+  const slope = climbSlope(t, dir);                          // +면 오르막
+  if (slope > CONFIG.maxClimb) return;                       // 너무 가팔라서 못 올라감 (거의 벽)
+  const slow = slope > 0 ? 1 / (1 + slope * 0.45) : 1;       // 오르막은 조금 느리게
+  const step = Math.min(CONFIG.moveSpeed * slow * dt, t.fuel);
   const newX = clamp(t.x + dir * step, 20, WORLD_W - 20);
-  const rise = groundY(t.x) - groundY(newX);                 // +면 오르막
-  if (step > 0 && rise / step > CONFIG.maxClimb) return;     // 너무 가팔라서 못 올라감
   t.fuel = t.fuel - Math.abs(newX - t.x);
   t.x = newX;
+  if (state === "play" && Math.abs(t.x - (t.lastMarkX || -99)) >= 5) {     // 바퀴 자국 (탱크 앞뒤 궤도 자리)
+    t.lastMarkX = t.x;
+    addTrackMark(t.x - 20 * t.scale);
+    addTrackMark(t.x + 20 * t.scale);
+  }
   if (Math.random() < dt * 14) {                             // 궤도 뒤로 흙먼지
     addSmoke(t.x - dir * 24 * t.scale, t.y - 3, -dir * rand(15, 40), rand(-25, -8), rand(0.4, 0.7), rand(4, 7), "rgba(150, 130, 110, 0.4)");
   }

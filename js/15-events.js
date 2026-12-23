@@ -9,7 +9,8 @@ let twist = null;              // 이번 라운드 특별 규칙 (TWISTS 중 하
 let lastTwistId = "";
 let turnCount = 0;             // 이번 라운드에서 지나간 차례 수
 let suddenDeath = false;
-let suddenDeathTime = 0;       // 서든 데스가 시작된 뒤 지난 시간 (안내 글자용)
+let suddenDeathTime = 0;       // 서든 데스(또는 2단계)가 시작된 뒤 지난 시간 (안내 글자용)
+let suddenDeathLevel = 0;      // 0 없음, 1 서든 데스, 2 서든 데스 2단계
 let crates = [];               // 보급 상자 { x, y, vy, landed, item, t, swing }
 let turnsSinceCrate = 0;
 const CRATE_SCALE = 1.4;       // 상자 크기 (멀리서도 잘 보이게)
@@ -28,7 +29,8 @@ function ammoScale() {
   return twist !== null && twist.ammo ? twist.ammo : 1;
 }
 function damageScale() {
-  return suddenDeath ? EVENTS.suddenDeathDamage : 1;
+  if (!suddenDeath) return 1;
+  return suddenDeathLevel >= 2 ? EVENTS.suddenDeath2Damage : EVENTS.suddenDeathDamage;
 }
 // 라운드 시작 안내 시간 (특별 규칙이 있으면 읽을 시간을 조금 더)
 function introTime() {
@@ -46,6 +48,7 @@ function resetEvents() {
   if (roundNumber === 1) lastTwistId = "";
   turnCount = 0;
   suddenDeath = false;
+  suddenDeathLevel = 0;
   suddenDeathTime = 0;
   crates = [];
   turnsSinceCrate = 0;
@@ -60,7 +63,15 @@ function eventsOnTurn() {
   // 서든 데스
   if (gameMode === "pvp" && EVENTS.suddenDeathTurn > 0 && turnCount === EVENTS.suddenDeathTurn + 1) {
     suddenDeath = true;
+    suddenDeathLevel = 1;
     suddenDeathTime = 0;
+    soundSiren();
+  }
+
+  // 서든 데스 2단계 (데미지가 더 커져서 라운드가 끝없이 길어지지 않음)
+  if (suddenDeath && EVENTS.suddenDeath2Turn > 0 && turnCount === EVENTS.suddenDeath2Turn + 1) {
+    suddenDeathLevel = 2;
+    suddenDeathTime = 0;                                         // 큰 안내를 한 번 더 보여 줌
     soundSiren();
   }
 
@@ -346,7 +357,7 @@ function drawEventTags(cx, y) {
   }
   if (suddenDeath) {
     const blink = 0.65 + 0.35 * Math.sin(performance.now() / 180);
-    parts.push({ text: "서든 데스  데미지 ×" + EVENTS.suddenDeathDamage, color: "rgba(255, 138, 128, " + blink + ")" });
+    parts.push({ text: "서든 데스" + (suddenDeathLevel >= 2 ? " 2단계" : "") + "  데미지 ×" + damageScale(), color: "rgba(255, 138, 128, " + blink + ")" });
   }
   if (parts.length === 0) return;
   let total = 0;
@@ -374,6 +385,170 @@ function drawSuddenDeathBanner() {
   ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
   ctx.globalAlpha = fade;
   const rise = (1 - easeOut(time / 0.4)) * 12;
-  headline("SUDDEN DEATH", "서든 데스", "이제부터 데미지 " + EVENTS.suddenDeathDamage + "배", 320 + rise, "#ff8a80", UI_TEXT, 50);
+  if (suddenDeathLevel >= 2) headline("SUDDEN DEATH II", "서든 데스 2단계", "이제부터 데미지 " + EVENTS.suddenDeath2Damage + "배", 320 + rise, "#ff5a4e", UI_TEXT, 50);
+  else headline("SUDDEN DEATH", "서든 데스", "이제부터 데미지 " + EVENTS.suddenDeathDamage + "배", 320 + rise, "#ff8a80", UI_TEXT, 50);
   ctx.globalAlpha = 1;
+}
+
+// ----------------------------------------------------------------
+// 승리 축하 (라운드 끝·결과 화면): 이긴 탱크가 폴짝폴짝 뛰며 포신으로 불꽃놀이
+// ----------------------------------------------------------------
+let rockets = [];              // 올라가는 불꽃 { x, y, vx, vy, t, fuse, rgb }
+let sparkles = [];             // 터진 불꽃 조각 { x, y, vx, vy, life, maxLife, rgb, size }
+let celebrateTimer = 0;
+let confetti = [];             // 결과 화면 색종이 { x, y, vy, t, sway, swayF, rot, spin, flip, flipF, w, h, color }
+const GOLD_RGB = "255, 214, 120";
+
+// 지금 축하할 팀 (없으면 null)
+function celebrateTeam() {
+  if (state === "roundEnd") {
+    if (roundWinner === "draw") return null;
+    if (gameMode === "pve" && roundWinner !== "blue") return null;
+    return roundWinner;
+  }
+  if (state === "result") {
+    if (gameMode === "pvp") return matchWinner;
+    return pveCleared ? "blue" : null;
+  }
+  return null;
+}
+
+function resetCelebration() {
+  rockets = [];
+  sparkles = [];
+  confetti = [];
+  celebrateTimer = 0;
+}
+
+function launchRocket(t) {
+  const m = tankMuzzle(t);
+  // 화면 가운데 위쪽 하늘(제목 글자 둘레)에서 터지도록 거꾸로 계산해서 쏨
+  const fuse = rand(0.8, 1.0);
+  const g = CONFIG.gravity * 0.35;
+  const tx = cam.x + rand(-380, 380) / cam.zoom;
+  const ty = SCREEN_H - (SCREEN_H - rand(110, 280)) / cam.zoom;
+  rockets.push({ x: m.x, y: m.y, vx: (tx - m.x) / fuse, vy: (ty - m.y - 0.5 * g * fuse * fuse) / fuse, t: 0, fuse: fuse,
+    rgb: Math.random() < 0.65 ? hexRGB(t.light).join(", ") : GOLD_RGB });
+  t.recoil = 0.6;
+  tone(700, 0.35, "sine", 0.06, 1500);
+}
+
+function burstRocket(r) {
+  const n = 46;
+  const ringShape = Math.random() < 0.4;                 // 동그란 고리 모양 / 꽉 찬 공 모양
+  for (let k = 0; k < n; k++) {
+    const a = k / n * Math.PI * 2 + rand(-0.05, 0.05);
+    const sp = ringShape ? rand(210, 240) : rand(60, 250);
+    const rgb = k % 5 === 0 ? "255, 255, 255" : r.rgb;
+    sparkles.push({ x: r.x, y: r.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(1.0, 1.5), maxLife: 1.5, rgb: rgb, size: rand(1.6, 2.6) });
+  }
+  sparkles.push({ x: r.x, y: r.y, vx: 0, vy: 0, life: 0.25, maxLife: 0.25, rgb: r.rgb, size: 30, flash: true });   // 터지는 순간 번쩍
+  noise(0.3, 0.22, 1400);
+  tone(160, 0.25, "sine", 0.18, 60);
+}
+
+function updateCelebration(dt) {
+  for (let i = confetti.length - 1; i >= 0; i--) {
+    const c = confetti[i];
+    c.t = c.t + dt;
+    c.y = c.y + c.vy * dt;
+    c.x = c.x + (Math.cos(c.t * c.swayF) * c.sway + wind * 0.2) * dt;
+    c.rot = c.rot + c.spin * dt;
+    c.flip = c.flip + c.flipF * dt;
+    if (c.y > groundY(clamp(c.x, 0, WORLD_W)) + 2) confetti.splice(i, 1);   // 땅에 닿으면 사라짐
+  }
+  for (let i = rockets.length - 1; i >= 0; i--) {
+    const r = rockets[i];
+    r.vy = r.vy + CONFIG.gravity * 0.35 * dt;
+    r.x = r.x + r.vx * dt;
+    r.y = r.y + r.vy * dt;
+    r.t = r.t + dt;
+    if (Math.random() < dt * 40) sparkles.push({ x: r.x, y: r.y, vx: rand(-20, 20), vy: rand(10, 40), life: 0.35, maxLife: 0.35, rgb: GOLD_RGB, size: 1.4 });
+    if (r.t >= r.fuse) {
+      burstRocket(r);
+      rockets.splice(i, 1);
+    }
+  }
+  for (let i = sparkles.length - 1; i >= 0; i--) {
+    const p = sparkles[i];
+    p.life = p.life - dt;
+    if (p.life <= 0) { sparkles.splice(i, 1); continue; }
+    p.vx = p.vx * (1 - dt * 1.6);
+    p.vy = p.vy * (1 - dt * 1.6) + 110 * dt;
+    p.x = p.x + p.vx * dt;
+    p.y = p.y + p.vy * dt;
+  }
+
+  const team = celebrateTeam();
+  if (team === null) return;
+  const winners = aliveTanks(team);
+  if (winners.length === 0) return;
+  const begin = state === "roundEnd" ? 0.6 : 0;          // 격파 장면을 잠깐 보여 준 뒤에 시작
+  if (stateTime < begin || slowMoTime > 0) return;
+
+  // 카메라가 이긴 탱크에게
+  let sx = 0;
+  for (let i = 0; i < winners.length; i++) sx = sx + winners[i].x;
+  camTargetX = sx / winners.length;
+  camTargetZoom = 1.25;
+
+  // 폴짝폴짝 + 포신을 위로 흔들흔들
+  for (let i = 0; i < winners.length; i++) {
+    const w = winners[i];
+    w.celebrate = (w.celebrate || 0) + dt;
+    w.angle = w.angle + (72 + Math.sin(stateTime * 3 + i) * 10 - w.angle) * (1 - Math.exp(-dt * 6));
+    if (w.celebrate > 0.75 + i * 0.15 && !isTankFalling(w)) {
+      w.celebrate = 0;
+      w.y = w.y - 1;
+      w.vy = -230;
+      for (let k = 0; k < 6; k++) addSmoke(w.x + rand(-22, 22) * w.scale, w.y, rand(-40, 40), rand(-20, -5), rand(0.4, 0.6), rand(4, 6), "rgba(150, 130, 110, 0.4)");
+    }
+  }
+
+  // 불꽃놀이
+  celebrateTimer = celebrateTimer - dt;
+  if (celebrateTimer <= 0) {
+    launchRocket(winners[Math.floor(Math.random() * winners.length)]);
+    celebrateTimer = state === "result" ? rand(0.4, 0.75) : rand(0.55, 0.8);
+  }
+}
+
+// 화면을 어둡게 한 뒤에 그려서 불꽃은 밝게 보임
+function drawCelebration() {
+  if (rockets.length === 0 && sparkles.length === 0 && confetti.length === 0) return;
+  beginWorld();
+  for (let i = 0; i < confetti.length; i++) {               // 색종이: 뒤집힐 때 얇아지고 뒷면은 살짝 어둡게
+    const c = confetti[i];
+    const f = Math.cos(c.flip);
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.rotate(c.rot);
+    ctx.scale(1, Math.max(0.08, Math.abs(f)));
+    ctx.fillStyle = c.color;
+    ctx.globalAlpha = f > 0 ? 1 : 0.7;
+    ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "lighter";
+  for (let i = 0; i < rockets.length; i++) {
+    const r = rockets[i];
+    drawGlow(r.rgb, r.x, r.y, 12, 0.8);
+  }
+  for (let i = 0; i < sparkles.length; i++) {
+    const p = sparkles[i];
+    const f = p.life / p.maxLife;
+    if (p.flash) {
+      drawGlow(p.rgb, p.x, p.y, p.size * (2 - f) * 2, f * 0.7);
+      continue;
+    }
+    const twinkle = f < 0.35 && Math.random() < 0.4 ? 0.2 : 1;    // 꺼져 갈 때 반짝반짝
+    drawGlow(p.rgb, p.x, p.y, p.size * 3.2, Math.min(1, f * 1.4) * 0.55 * twinkle);
+    ctx.globalAlpha = Math.min(1, f * 1.6) * twinkle;
+    ctx.fillStyle = "rgb(" + p.rgb + ")";
+    ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+  }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
+  endWorld();
 }

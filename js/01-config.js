@@ -10,7 +10,7 @@ const CONFIG = {
   tankHP: 75,             // 체력 (둘이 하기). 낮을수록 한 라운드가 빨리 끝남
   moveSpeed: 70,          // 이동 속도 (1초에 움직이는 픽셀)
   moveFuel: 230,          // 한 턴에 움직일 수 있는 거리 (픽셀)
-  maxClimb: 1.6,          // 오를 수 있는 가장 가파른 경사 (1이면 45도)
+  maxClimb: 2.0,          // 오를 수 있는 가장 가파른 경사 (탱크 앞 12픽셀 평균. 1이면 45도, 2면 약 63도. 그보다 가파르면 벽처럼 막힘)
   angleSpeed: 36,         // 포신 각도가 바뀌는 속도 (1초에 몇 도). 느릴수록 세밀하게 맞추기 쉬움
   angleMin: 0,            // 가장 낮은 각도
   angleMax: 90,           // 가장 높은 각도
@@ -48,7 +48,7 @@ const CONFIG = {
   soundVolume: 0.6,       // 효과음 크기 (0 ~ 1). M 키로 음소거
   musicVolume: 0.5,       // 배경음악 크기 (효과음 크기에 곱해짐. 0이면 음악 끔)
   screenShake: true,      // 폭발할 때 화면 흔들림
-  bloom: true,            // 밝은 것이 은은하게 번지는 효과 (컴퓨터가 느리면 저절로 꺼짐)
+  bloom: true,            // 밝은 것이 은은하게 번지는 효과 + 흔들리는 풀잎 (컴퓨터가 느리면 저절로 꺼짐)
   renderScaleMax: 2,      // 큰 화면에서 최대 몇 배 픽셀로 선명하게 그릴지
   maxDeltaTime: 0.05,
 
@@ -114,7 +114,9 @@ const EVENTS = {
   // 둘이 하기 전용
   twistFromRound: 2,      // 이 라운드부터 매 라운드 특별 규칙(TWISTS)이 하나씩 붙음
   suddenDeathTurn: 10,    // 한 라운드에서 이만큼 차례가 지나면 서든 데스 (0이면 끔. 10 = 한 사람당 5번씩 쏜 뒤)
-  suddenDeathDamage: 1.5  // 서든 데스 동안 데미지 배수
+  suddenDeathDamage: 1.5, // 서든 데스 동안 데미지 배수
+  suddenDeath2Turn: 20,   // 이만큼 차례가 지나면 서든 데스 2단계 (0이면 끔. 라운드가 너무 길어지지 않게)
+  suddenDeath2Damage: 2   // 2단계 데미지 배수
 };
 
 // ----- 필드 이벤트 (js/16-field.js): 차례가 시작될 때 가끔 전장에 일어나는 일 (두 모드 모두) -----
@@ -125,7 +127,7 @@ const FIELD = {
   events: [               // 종류와 나올 확률 비율
     { kind: "meteor", weight: 3 },     // 운석 소나기
     { kind: "lightning", weight: 3 },  // 낙뢰
-    { kind: "quake", weight: 2 },      // 지진
+    { kind: "quake", weight: 5 },      // 지진 (7가지: 융기·함몰·단층·대격변·땅 물결·기울어짐·대지진)
     { kind: "vortex", weight: 2 },     // 중력 소용돌이
     { kind: "portal", weight: 2 }      // 포탈
   ],
@@ -135,7 +137,7 @@ const FIELD = {
   lightningCount: 2,      // 번개 개수
   lightningRadius: 0.5,
   lightningDamage: 0.4,
-  quakeHeight: 45,        // 지진으로 땅이 오르내리는 정도 (픽셀)
+  quakeHeight: 130,       // 지진으로 땅이 오르내리는 정도 (픽셀). 큰 물결 + 단층 절벽 + 새 봉우리(또는 꺼진 구덩이)가 함께 생김
   vortexTurns: 4,         // 중력 소용돌이가 남아 있는 차례 수
   vortexPower: 9000000,   // 소용돌이가 끌어당기는 힘
   portalTurns: 4          // 포탈이 남아 있는 차례 수

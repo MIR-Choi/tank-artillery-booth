@@ -101,6 +101,7 @@ function shooter() {
 function setState(s) {
   state = s;
   stateTime = 0;
+  resetCelebration();
   if (s === "title") {             // 게임에서 쓰던 연출은 지움 (타이틀은 화면 좌표라 섞이면 이상해 보임)
     particles = [];
     windStreaks = [];
@@ -118,6 +119,7 @@ function setState(s) {
     vortex = null;
     portals = null;
     suddenDeath = false;
+    suddenDeathLevel = 0;
   }
 }
 
@@ -402,12 +404,15 @@ function update(dt) {
   }
 
   if (state === "roundEnd") {
+    updateCelebration(dt);
     updateCamera(realDt);
     if (stateTime >= CONFIG.roundEndTime) afterRoundEnd();
     return;
   }
 
   if (state === "result") {
+    updateCelebration(dt);
+    updateCamera(realDt);
     if (gameMode === "pvp" || pveCleared) updateConfetti(dt);
     if (stateTime > CONFIG.inputLockTime && (anyPressed(CONFIG.startKeys) || mouseClicked)) {
       startMatch(gameMode);
