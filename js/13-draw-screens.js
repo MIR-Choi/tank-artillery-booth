@@ -401,6 +401,7 @@ function drawPlayScene() {
   endWorld();
   drawAmbient();
   drawWindStreaks();
+  if (bloomOn) drawBloom(0.55);        // 밝은 것(폭발·용암·포탄·불빛)이 은은하게 번짐
   drawVignette();
 
   if (flashTime > 0) {

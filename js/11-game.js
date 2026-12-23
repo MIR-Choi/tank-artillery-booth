@@ -110,6 +110,8 @@ function setState(s) {
     demoShell = null;
     crates = [];
     twist = null;
+    mists = [];
+    terrainFeature = null;
     fieldEvent = null;
     vortex = null;
     portals = null;
@@ -174,6 +176,7 @@ function startRound() {
   resetEvents();                       // 특별 규칙을 먼저 정함 (탄약 수에 들어감)
   buildTanks();
   makeTerrain(currentTheme(), tanks.map(function (t) { return t.x; }));
+  makeMists();
   for (let i = 0; i < tanks.length; i++) {
     tanks[i].y = groundY(tanks[i].x);
     updateTilt(tanks[i]);
@@ -368,6 +371,7 @@ function update(dt) {
   }
   updateEvents(dt);
   updateWindStreaks(dt);
+  updateMapFeature(dt);
 
   if (state === "roundIntro") {
     updateCamera(realDt);

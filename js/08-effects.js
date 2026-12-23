@@ -27,6 +27,17 @@ function addChunk(x, y, vx, vy, life, size, color) {
     chunk: true, rot: rand(0, 6), spin: rand(-14, 14) });
 }
 
+// 불덩이: 하얗게 뜨겁다가 노랑 → 주황 → 빨강으로 식으며 커지고 위로 떠오름
+function addFire(x, y, vx, vy, life, size) {
+  if (particles.length > 600) return;
+  particles.push({ x: x, y: y, vx: vx, vy: vy, life: life, maxLife: life, size: size, color: "", gravity: -60, glow: false, fire: true });   // 그릴 때 "screen" 섞기 (겹쳐도 하얗게 타지 않음)
+}
+// 불꽃 줄기: 날아가는 방향으로 길게 늘어진 빛나는 선
+function addSpark(x, y, vx, vy, life) {
+  if (particles.length > 600) return;
+  particles.push({ x: x, y: y, vx: vx, vy: vy, life: life, maxLife: life, size: 1.6, color: "", gravity: CONFIG.gravity * 0.6, glow: true, spark: true });
+}
+
 // 폭발 충격파 고리와 번쩍이는 빛
 let rings = [];
 function addBlast(x, y, radius) {
@@ -54,6 +65,10 @@ function updateParticles(dt) {
     p.vy = p.vy + p.gravity * dt;
     p.x = p.x + p.vx * dt;
     p.y = p.y + p.vy * dt;
+    if (p.fire) {                                        // 불덩이는 빨리 느려짐
+      p.vx = p.vx * (1 - dt * 3);
+      p.vy = p.vy * (1 - dt * 3);
+    }
     if (p.smoke) {                                       // 연기는 천천히 멈추며 바람에 밀림
       p.vx = p.vx * (1 - dt * 1.5) + wind * 0.12 * dt;
       p.vy = p.vy * (1 - dt * 1.5) - 6 * dt;
@@ -72,6 +87,11 @@ function updateParticles(dt) {
 }
 // 부서진 탱크에서 연기가 피어오름 (1초에 약 18개). 체력이 적은 탱크도 조금씩 연기가 남
 function updateWreckSmoke(t, dt) {
+  // 살아 있는 탱크: 뒤쪽 배기구에서 가끔 퐁퐁 (움직이는 차례면 더 자주)
+  if (!t.dead && t.noBar !== true && Math.random() < dt * (t === turnTank && phase === "aim" ? 4 : 1.2)) {
+    const bx = t.x - t.facing * 28 * t.scale, by = t.y - 25 * t.scale;
+    addSmoke(bx, by, -t.facing * rand(10, 25), rand(-25, -10), rand(0.6, 1.0), rand(2.5, 4.5), "rgba(140, 140, 155, 0.3)");
+  }
   if (t.dead && Math.random() < dt * 18) {
     addSmoke(t.x + rand(-10, 10), t.y - 20, rand(-10, 10), rand(-60, -30), rand(1.0, 1.8), rand(6, 12), "rgba(45, 45, 52, 0.55)");
   } else if (!t.dead && t.hp / t.maxHP < 0.35 && Math.random() < dt * 7) {
@@ -140,6 +160,34 @@ function updateWindStreaks(dt) {
     s.life = s.life - dt;
     if (s.life <= 0) windStreaks.splice(i, 1);
   }
+}
+
+// 골짜기 안개 (라운드마다 낮은 곳을 찾아 깔아 둠)
+let mists = [];
+function makeMists() {
+  mists = [];
+  for (let x = 160; x <= WORLD_W - 160; x += 130) {
+    const around = (groundY(x - 220) + groundY(x + 220)) / 2;
+    if (groundY(x) < around + 18) continue;                  // 주변보다 충분히 낮은 곳만
+    mists.push({ x: x + rand(-30, 30), y: groundY(x) - 14, w: rand(260, 420), ph: rand(0, 6.3) });
+  }
+}
+
+// 화산섬: 분화구 가장 낮은 곳 (땅이 파여도 다시 찾음)
+function volcanoCrater() {
+  if (terrainFeature === null || terrainFeature.kind !== "volcano") return null;
+  let best = Math.round(terrainFeature.x);
+  for (let x = Math.round(terrainFeature.x - WORLD_W * 0.04); x <= terrainFeature.x + WORLD_W * 0.04; x += 3) {
+    if (groundY(x) > groundY(best)) best = x;
+  }
+  return { x: best, y: groundY(best) };
+}
+// 화산섬: 분화구에서 연기 기둥과 불씨가 올라감
+function updateMapFeature(dt) {
+  const b = volcanoCrater();
+  if (b === null) return;
+  if (Math.random() < dt * 9) addSmoke(b.x + rand(-14, 14), b.y - 8, rand(-8, 8) + wind * 0.1, rand(-55, -30), rand(2.2, 3.4), rand(10, 18), "rgba(60, 50, 52, 0.4)");
+  if (Math.random() < dt * 6) addParticle(b.x + rand(-12, 12), b.y - 4, rand(-25, 25), rand(-160, -80), rand(0.7, 1.3), rand(1.5, 3), "#ffb04d", CONFIG.gravity * 0.25, true);
 }
 
 // 결과 화면 색종이 (1초에 약 30개, 지금 보이는 하늘 위쪽에서)

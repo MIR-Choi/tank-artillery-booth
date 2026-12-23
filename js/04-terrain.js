@@ -10,7 +10,8 @@ const groundOriginal = new Float32Array(WORLD_W + 1);   // 파이기 전 모양 
 // 바뀐 범위가 없으면 terrainDirtyX0 > terrainDirtyX1
 let terrainDirtyX0 = 0;
 let terrainDirtyX1 = WORLD_W;
-let scorches = [];          // 폭발로 그을린 자국 { x, y, r }
+let terrainFeature = null;  // 맵 특별 장식 자리 (화산 분화구 등)
+let scorches = [];          // 폭발로 그을린 자국 { x, y, r, born(생긴 시각) }
 function markTerrainDirty(x0, x1) {
   terrainDirtyX0 = Math.min(terrainDirtyX0, Math.max(0, Math.floor(x0)));
   terrainDirtyX1 = Math.max(terrainDirtyX1, Math.min(WORLD_W, Math.ceil(x1)));
@@ -67,6 +68,7 @@ function makeTerrain(theme, spawnXs) {
     }
   }
   groundOriginal.set(ground);
+  terrainFeature = shape === "volcano" ? { kind: "volcano", x: midX } : null;
   scorches = [];
   markTerrainDirty(0, WORLD_W);
 }
@@ -138,6 +140,6 @@ function carveCrater(cx, cy, r) {
       ground[x] = Math.min(GROUND_LIMIT, ground[x] + removed);
     }
   }
-  scorches.push({ x: cx, y: cy, r: r });
+  scorches.push({ x: cx, y: cy, r: r, born: performance.now() });
   markTerrainDirty(x0 - r * 0.5, x1 + r * 0.5);
 }

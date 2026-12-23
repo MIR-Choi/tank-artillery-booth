@@ -165,6 +165,7 @@ function updateShell(s, dt) {
   s.trail.push({ x: s.x, y: s.y });
   if (s.trail.length > TRAIL_LENGTH) s.trail.shift();
   if (s.primary && s.path.length < 2000) s.path.push({ x: s.x, y: s.y });
+  if (Math.random() < 0.35) addParticle(s.x, s.y, rand(-25, 25) - s.vx * 0.05, rand(-25, 25) - s.vy * 0.05, rand(0.2, 0.45), rand(1.4, 2.4), "#ffcf70", 0, true);   // 뒤로 흩날리는 불씨
   if (Math.random() < 0.6 / shells.length + 0.1) addSmoke(s.x, s.y, rand(-8, 8), rand(-8, 8), rand(0.4, 0.7), rand(3, 5) * s.size, "rgba(200, 200, 215, 0.3)");
 }
 
@@ -212,11 +213,16 @@ function explode(s) {
     addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp - 120, rand(0.5, 1.1), rand(3, 7),
       i % 3 === 0 ? theme.grass : theme.dirtTop, CONFIG.gravity);
   }
-  for (let i = 0; i < 26 * amount; i++) {
+  // 불덩이 (가운데에서 부풀어 오름) + 사방으로 튀는 불꽃 줄기
+  for (let i = 0; i < 14 * amount; i++) {
     const a = rand(0, Math.PI * 2);
-    const sp = rand(30, 200) * Math.sqrt(big);
-    addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(0.25, 0.6), rand(6, 14) * Math.sqrt(big),
-      i % 2 === 0 ? "#ffd60a" : "#ff6a00", 0, true);
+    const sp = rand(20, 150) * Math.sqrt(big);
+    addFire(x + rand(-6, 6), y - rand(0, 8), Math.cos(a) * sp, Math.sin(a) * sp * 0.7 - 30, rand(0.35, 0.7), rand(14, 26) * Math.sqrt(big));
+  }
+  for (let i = 0; i < 18 * amount; i++) {
+    const a = rand(-Math.PI, 0);
+    const sp = rand(220, 520) * Math.sqrt(big);
+    addSpark(x, y - 3, Math.cos(a) * sp, Math.sin(a) * sp, rand(0.3, 0.7));
   }
   for (let i = 0; i < 14 * amount; i++) {
     addSmoke(x + rand(-r * 0.5, r * 0.5), y + rand(-r * 0.4, r * 0.2), rand(-25, 25) + wind * 0.15, rand(-60, -15),
@@ -312,10 +318,17 @@ function destroyTank(t) {
   soundExplosion(1.6);
   shake(0.6, 20);
   addBlast(t.x, tankCenterY(t), 120 * t.scale);
-  for (let i = 0; i < 60; i++) {
-    const a = rand(0, Math.PI * 2);
-    const s = rand(60, 420);
-    addParticle(t.x, tankCenterY(t), Math.cos(a) * s, Math.sin(a) * s - 150, rand(0.6, 1.4), rand(4, 9),
-      i % 3 === 0 ? t.color : (i % 3 === 1 ? "#ffd60a" : "#ff5a00"), CONFIG.gravity * 0.8, i % 3 !== 0);
+  for (let i = 0; i < 16; i++) {                  // 큰 불덩이 + 불꽃 줄기
+    const a = rand(0, Math.PI * 2), s = rand(30, 200);
+    addFire(t.x + rand(-10, 10), tankCenterY(t), Math.cos(a) * s, Math.sin(a) * s * 0.7 - 50, rand(0.5, 0.9), rand(22, 38) * t.scale);
+  }
+  for (let i = 0; i < 26; i++) {
+    const a = rand(-Math.PI, 0), s = rand(260, 600);
+    addSpark(t.x, tankCenterY(t), Math.cos(a) * s, Math.sin(a) * s, rand(0.4, 0.9));
+  }
+  for (let i = 0; i < 24; i++) {                  // 탱크 색 금속 파편 (빙글빙글)
+    const a = rand(-Math.PI * 0.95, -Math.PI * 0.05);
+    const s = rand(150, 460);
+    addChunk(t.x, tankCenterY(t), Math.cos(a) * s, Math.sin(a) * s, rand(0.9, 1.6), rand(2.5, 5), i % 3 === 0 ? t.dark : (i % 3 === 1 ? t.color : "#3a3d48"));
   }
 }

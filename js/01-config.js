@@ -48,6 +48,7 @@ const CONFIG = {
   soundVolume: 0.6,       // 효과음 크기 (0 ~ 1). M 키로 음소거
   musicVolume: 0.5,       // 배경음악 크기 (효과음 크기에 곱해짐. 0이면 음악 끔)
   screenShake: true,      // 폭발할 때 화면 흔들림
+  bloom: true,            // 밝은 것이 은은하게 번지는 효과 (컴퓨터가 느리면 저절로 꺼짐)
   renderScaleMax: 2,      // 큰 화면에서 최대 몇 배 픽셀로 선명하게 그릴지
   maxDeltaTime: 0.05,
 
@@ -150,24 +151,25 @@ const TWISTS = [
 //     hill 가운데 큰 언덕 / dunes 모래 언덕 여러 개 / valley 가운데 깊은 골짜기 / mesa 가운데 높은 절벽 기둥
 //     craters 운석 구덩이 / volcano 꼭대기가 파인 화산 / terraces 계단 모양 / twin 봉우리 두 개
 //   hills: 가장 큰 언덕(골짜기)의 높이 범위, rough: 지형이 얼마나 울퉁불퉁한지, moon: 달 그리기
+//   props: 먼 산 위 실루엣 (pine 뾰족한 나무, round 둥근 나무, cactus 선인장, spire 바위 기둥, rock 바위)
 //   ambient: 바람에 날리는 것 (firefly 반딧불, dust 모래, snow 눈, ember 불씨)
 const THEMES = [
   { name: "해 진 초원", skyTop: "#0b1326", skyBottom: "#22385a", far1: "#1d3046", far2: "#16263a",
-    dirtTop: "#5a3d22", dirtBottom: "#24180c", grass: "#4caf50", glow: "rgba(90, 150, 255, 0.28)", tufts: true, moon: false, hills: [60, 150], rough: 1.0, ambient: "firefly", shape: "hill" },
+    dirtTop: "#5a3d22", dirtBottom: "#24180c", grass: "#4caf50", glow: "rgba(90, 150, 255, 0.28)", tufts: true, moon: false, hills: [60, 150], rough: 1.0, ambient: "firefly", shape: "hill", props: "round" },
   { name: "사막의 밤", skyTop: "#140d24", skyBottom: "#3d2845", far1: "#3a2840", far2: "#2c1e32",
-    dirtTop: "#8e6238", dirtBottom: "#3e2614", grass: "#cfa45c", glow: "rgba(255, 140, 100, 0.26)", tufts: true, moon: false, hills: [70, 110], rough: 0.5, ambient: "dust", shape: "dunes" },
+    dirtTop: "#8e6238", dirtBottom: "#3e2614", grass: "#cfa45c", glow: "rgba(255, 140, 100, 0.26)", tufts: true, moon: false, hills: [70, 110], rough: 0.5, ambient: "dust", shape: "dunes", props: "cactus" },
   { name: "얼어붙은 설원", skyTop: "#08121f", skyBottom: "#1f3350", far1: "#263a52", far2: "#1c2d42",
-    dirtTop: "#56677d", dirtBottom: "#232d3b", grass: "#dfe9f5", glow: "rgba(120, 200, 255, 0.26)", tufts: false, moon: false, hills: [140, 200], rough: 0.8, ambient: "snow", shape: "valley" },
+    dirtTop: "#56677d", dirtBottom: "#232d3b", grass: "#dfe9f5", glow: "rgba(120, 200, 255, 0.26)", tufts: false, moon: false, hills: [140, 200], rough: 0.8, ambient: "snow", shape: "valley", props: "pine" },
   { name: "붉은 협곡", skyTop: "#170a14", skyBottom: "#4a1f22", far1: "#3d1b1e", far2: "#2e1316",
-    dirtTop: "#6a3022", dirtBottom: "#28100b", grass: "#b05a34", glow: "rgba(255, 80, 50, 0.30)", tufts: false, moon: false, hills: [200, 260], rough: 0.9, ambient: "ember", shape: "mesa" },
+    dirtTop: "#6a3022", dirtBottom: "#28100b", grass: "#b05a34", glow: "rgba(255, 80, 50, 0.30)", tufts: false, moon: false, hills: [200, 260], rough: 0.9, ambient: "ember", shape: "mesa", props: "spire" },
   { name: "달밤", skyTop: "#05081c", skyBottom: "#1c2656", far1: "#1d2550", far2: "#151b3d",
-    dirtTop: "#433d5e", dirtBottom: "#1a1729", grass: "#8a86c4", glow: "rgba(120, 130, 255, 0.24)", tufts: true, moon: true, hills: [70, 110], rough: 0.35, ambient: "firefly", shape: "craters" },
+    dirtTop: "#433d5e", dirtBottom: "#1a1729", grass: "#8a86c4", glow: "rgba(120, 130, 255, 0.24)", tufts: true, moon: true, hills: [70, 110], rough: 0.35, ambient: "firefly", shape: "craters", props: "rock" },
   { name: "화산섬", skyTop: "#120607", skyBottom: "#3f1410", far1: "#2e1210", far2: "#200b0a",
-    dirtTop: "#3b3236", dirtBottom: "#141013", grass: "#e0683a", glow: "rgba(255, 90, 40, 0.34)", tufts: false, moon: false, hills: [200, 250], rough: 0.7, ambient: "ember", shape: "volcano" },
+    dirtTop: "#3b3236", dirtBottom: "#141013", grass: "#e0683a", glow: "rgba(255, 90, 40, 0.34)", tufts: false, moon: false, hills: [200, 250], rough: 0.7, ambient: "ember", shape: "volcano", props: "rock" },
   { name: "계단 고원", skyTop: "#04141a", skyBottom: "#16404a", far1: "#173a42", far2: "#112c33",
-    dirtTop: "#6b5a3e", dirtBottom: "#2a2216", grass: "#6fc28a", glow: "rgba(90, 220, 200, 0.24)", tufts: true, moon: false, hills: [180, 230], rough: 0.2, ambient: "firefly", shape: "terraces" },
+    dirtTop: "#6b5a3e", dirtBottom: "#2a2216", grass: "#6fc28a", glow: "rgba(90, 220, 200, 0.24)", tufts: true, moon: false, hills: [180, 230], rough: 0.2, ambient: "firefly", shape: "terraces", props: "round" },
   { name: "쌍둥이 봉우리", skyTop: "#070b1a", skyBottom: "#26304f", far1: "#252d4a", far2: "#1b2139",
-    dirtTop: "#5c6273", dirtBottom: "#22252f", grass: "#c9d6ea", glow: "rgba(170, 190, 255, 0.24)", tufts: false, moon: true, hills: [150, 200], rough: 0.8, ambient: "snow", shape: "twin" }
+    dirtTop: "#5c6273", dirtBottom: "#22252f", grass: "#c9d6ea", glow: "rgba(170, 190, 255, 0.24)", tufts: false, moon: true, hills: [150, 200], rough: 0.8, ambient: "snow", shape: "twin", props: "pine" }
 ];
 
 // ----- 혼자 하기(PvE): 컴퓨터 탱크를 상대로 4라운드 버티기 -----
