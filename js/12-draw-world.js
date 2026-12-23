@@ -637,6 +637,40 @@ let terrainScale = 0;          // 숨은 캔버스를 몇 배 픽셀로 그렸�
 let terrainTheme = null;       // 숨은 캔버스를 어떤 테마 색으로 그렸는지
 let terrainDirtGradient = null;
 
+// 땅 표면을 2px 조각으로 나눠 기울기별로 묶음: 0~5 = 빛 받는 비탈(약→강), 6~11 = 그늘 비탈(약→강)
+const SLOPE_LEVELS = 6;
+function slopeBuckets(px0, px1) {
+  const out = [];
+  for (let i = 0; i < SLOPE_LEVELS * 2; i++) out.push([]);
+  for (let x = px0; x < px1; x += 2) {
+    const sl = (ground[Math.min(WORLD_W, x + 13)] - ground[Math.max(0, x - 11)]) / 24;   // +: 오른쪽으로 내려감 = 오른쪽 위를 봄 (넓게 재서 울퉁불퉁해도 고르게)
+    const v = clamp(sl / 1.4, -1, 1);
+    const lvl = Math.min(SLOPE_LEVELS, Math.floor(Math.abs(v) * (SLOPE_LEVELS + 1))) - 1;
+    if (lvl < 0) continue;                         // 거의 평평한 곳은 그대로
+    out[(v > 0 ? 0 : SLOPE_LEVELS) + lvl].push(x);
+  }
+  return out;
+}
+function slopePath(c, xs, dy) {
+  c.beginPath();
+  for (let i = 0; i < xs.length; i++) {
+    const x = xs[i];
+    if (i === 0 || xs[i - 1] !== x - 2) c.moveTo(x, ground[x] + dy);    // 이어진 조각은 한 줄로
+    c.lineTo(x + 2, ground[Math.min(WORLD_W, x + 2)] + dy);
+  }
+  c.lineJoin = "round";
+}
+const slopeLights = new Map();
+function slopeLight(theme) {                       // 비탈 빛 색: 지평선 빛과 흰색을 반씩
+  let v = slopeLights.get(theme);
+  if (v === undefined) {
+    const g = glowRGB(theme);
+    v = [0, 1, 2].map(i => Math.round(g[i] + (255 - g[i]) * 0.5)).join(", ");
+    slopeLights.set(theme, v);
+  }
+  return v;
+}
+
 function refreshTerrainCanvas(theme) {
   if (terrainScale !== renderScale || terrainTheme !== theme) {
     terrainScale = renderScale;
@@ -719,6 +753,29 @@ function refreshTerrainCanvas(theme) {
   c.lineWidth = 30;
   c.stroke();
 
+  // (2-3) 비탈 빛: 오른쪽 위(달·하늘빛 쪽)를 보는 비탈은 밝게, 반대쪽 비탈은 그늘지게 → 언덕이 입체로 보임
+  const slopes = slopeBuckets(px0, px1);
+  const lit = slopeLight(theme);
+  c.globalCompositeOperation = "lighter";
+  for (let b = 0; b < SLOPE_LEVELS; b++) {
+    const f = (b + 1) / SLOPE_LEVELS;
+    slopePath(c, slopes[b], 30);
+    c.strokeStyle = "rgba(" + lit + ", " + (0.075 * f) + ")";
+    c.lineWidth = 60;
+    c.stroke();
+    slopePath(c, slopes[b], 9);
+    c.strokeStyle = "rgba(" + lit + ", " + (0.13 * f) + ")";
+    c.lineWidth = 20;
+    c.stroke();
+  }
+  c.globalCompositeOperation = "source-over";
+  for (let b = 0; b < SLOPE_LEVELS; b++) {
+    slopePath(c, slopes[SLOPE_LEVELS + b], 26);
+    c.strokeStyle = "rgba(0, 0, 0, " + (0.18 * (b + 1) / SLOPE_LEVELS) + ")";
+    c.lineWidth = 56;
+    c.stroke();
+  }
+
   // (3) 박힌 돌멩이 (같은 x에는 늘 같은 돌 → 일부만 다시 그려도 이어짐)
   for (let x = px0 - (px0 % 5); x <= px1; x += 5) {
     const r = hash01(x);
@@ -772,6 +829,14 @@ function refreshTerrainCanvas(theme) {
   c.strokeStyle = "rgba(255, 255, 255, 0.35)";
   c.lineWidth = 1.5;
   c.stroke();
+
+  // 빛 받는 비탈은 풀 띠 윗모서리가 더 반짝임
+  for (let b = 0; b < SLOPE_LEVELS; b++) {
+    slopePath(c, slopes[b], 0.6);
+    c.strokeStyle = "rgba(255, 255, 255, " + (0.3 * (b + 1) / SLOPE_LEVELS) + ")";
+    c.lineWidth = 1.8;
+    c.stroke();
+  }
 
   // (6) 풀 포기 (경사가 심한 곳에는 안 남)
   if (theme.tufts) {
@@ -988,8 +1053,10 @@ function tankGradients(look) {
     barrel.addColorStop(0, "#9aa1b0");
     barrel.addColorStop(0.4, "#555b69");
     barrel.addColorStop(1, "#1f222b");
-    const glow = hexRGB(look.light).join(", ");                     // 빛나는 선 색 (팀 색)
-    g = { hull: hull, turret: turret, skirt: skirt, barrel: barrel, glow: glow };
+    const lt = hexRGB(look.light);
+    const glow = lt.join(", ");                                     // 빛나는 선 색 (팀 색)
+    const core = mixRGB(lt, [255, 255, 255], 0.4);                 // 네온 심: 거의 하얗게 밝은 팀 색
+    g = { hull: hull, turret: turret, skirt: skirt, barrel: barrel, glow: glow, core: core };
     tankGfx.set(look.color, g);
   }
   return g;
@@ -1025,16 +1092,29 @@ function trackPath() {
   ctx.lineTo(-26, -0.5);
   ctx.closePath();
 }
-// 빛나는 선: 은은한 빛 번짐 + 또렷한 심 (숨쉬듯 밝아졌다 어두워짐)
-function neonLine(rgb, x0, y0, x1, y1, a) {
+// 네온: 지금 그려 둔 길(path)을 넓은 빛 번짐 두 겹 + 하얗게 밝은 심으로 그음 (a: 숨쉬듯 밝기)
+function neonStroke(g, a, core) {
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
   ctx.globalCompositeOperation = "lighter";
-  ctx.strokeStyle = "rgba(" + rgb + ", " + (0.32 * a) + ")";
-  ctx.lineWidth = 4.5;
-  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+  ctx.strokeStyle = "rgba(" + g.glow + ", " + (0.1 * a) + ")";
+  ctx.lineWidth = 7;
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(" + g.glow + ", " + (0.24 * a) + ")";
+  ctx.lineWidth = 3.4;
+  ctx.stroke();
   ctx.globalCompositeOperation = "source-over";
-  ctx.strokeStyle = "rgba(" + rgb + ", " + (0.6 + 0.4 * a) + ")";
-  ctx.lineWidth = 1.3;
-  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+  ctx.strokeStyle = g.core;
+  ctx.globalAlpha = 0.55 + 0.45 * a;
+  ctx.lineWidth = core || 1.2;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.lineCap = "butt";
+  ctx.lineJoin = "miter";
+}
+function neonLine(g, x0, y0, x1, y1, a) {
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
+  neonStroke(g, a);
 }
 
 // 궤도와 작은 바퀴 일곱 개 (spin: 바퀴가 돈 각도, tread: 궤도 무늬가 흐른 거리)
@@ -1139,7 +1219,19 @@ function drawTank(t, isTurn) {
     ctx.fillRect(-24, -16.6, 40, 1.8);
   }
   if (!wreck) {
-    neonLine(g.glow, -28, -13.6, 26, -13.6, breathe);  // 옆으로 길게 빛나는 선
+    ctx.beginPath();                                   // 차체 윗모서리와 뾰족한 앞코를 따라 네온
+    ctx.moveTo(-31, -10); ctx.lineTo(-28, -18); ctx.lineTo(19, -18); ctx.lineTo(33, -11);
+    neonStroke(g, breathe);
+    neonLine(g, -28, -13.6, 26, -13.6, breathe);       // 옆으로 길게 빛나는 선
+    ctx.beginPath();                                   // 궤도 아래 테두리 (은은하게)
+    ctx.moveTo(30, -9.5); ctx.lineTo(26, -0.5); ctx.lineTo(-26, -0.5); ctx.lineTo(-30, -9.5);
+    neonStroke(g, breathe * 0.6, 1);
+    ctx.globalCompositeOperation = "lighter";          // 바퀴 가운데가 빛남
+    for (let w = 0; w < 7; w++) drawGlow(g.glow, -24 + w * 8, -5, 3.2, 0.7 * breathe);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = g.core;
+    for (let w = 0; w < 7; w++) ctx.fillRect(-24.8 + w * 8, -5.8, 1.6, 1.6);
     ctx.globalCompositeOperation = "lighter";          // 뒤쪽 꼬리등
     drawGlow(g.glow, -30.5, -11.5, 6, 0.8 * breathe);
     ctx.globalAlpha = 1;
@@ -1193,7 +1285,11 @@ function drawTank(t, isTurn) {
   if (!wreck) {
     ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
     ctx.fillRect(3 + pull, -2.2, TANK_BARREL - 9, 0.9);
-    neonLine(g.glow, 30 + pull, 0, TANK_BARREL - 10 + pull, 0, breathe * 0.8);
+    neonLine(g, 4 + pull, 0, 17 + pull, 0, breathe);                   // 포신 가운데 줄 (배연기 앞뒤)
+    neonLine(g, 27 + pull, 0, TANK_BARREL - 8 + pull, 0, breathe);
+    ctx.beginPath();                                                   // 포구 고리
+    ctx.moveTo(TANK_BARREL - 0.5 + pull, -3.2); ctx.lineTo(TANK_BARREL - 0.5 + pull, 3.2);
+    neonStroke(g, breathe);
     ctx.globalCompositeOperation = "lighter";
     drawGlow(g.glow, TANK_BARREL + pull, 0, 7, 0.55 * breathe);      // 포구 끝 은은한 빛
     ctx.globalAlpha = 1;
@@ -1228,7 +1324,9 @@ function drawTank(t, isTurn) {
   ctx.fillStyle = wreck ? "#1e1f25" : look.dark;
   ctx.fillRect(-15, -32.6, 9, 2.4);
   if (!wreck) {
-    neonLine(g.glow, -15, -23.5, 16.5, -23.5, breathe);    // 포탑 옆 빛나는 틈
+    turretPath();                                          // 포탑 테두리 전체가 네온
+    neonStroke(g, breathe);
+    neonLine(g, -15, -23.5, 16.5, -23.5, breathe);         // 포탑 옆 빛나는 틈
     ctx.globalCompositeOperation = "lighter";              // 조준경 렌즈
     drawGlow(g.glow, 2.6, -33, 6, 0.9 * breathe);
     ctx.globalAlpha = 1;
