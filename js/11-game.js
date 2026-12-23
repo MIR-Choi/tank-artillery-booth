@@ -105,6 +105,8 @@ function setState(s) {
     particles = [];
     windStreaks = [];
     rings = [];
+    impacts = [];
+    hitStop = 0;
     floaters = [];
     fadingTrails = [];
     demoShell = null;
@@ -186,6 +188,8 @@ function startRound() {
   particles = [];
   windStreaks = [];
   rings = [];
+  impacts = [];
+  hitStop = 0;
   floaters = [];
   enemyCursor = 0;
   makeClouds();
@@ -336,6 +340,14 @@ function update(dt) {
     return;
   }
 
+  // 히트 스톱: 맞는 순간 아주 잠깐 화면이 멈춤 (흔들림은 계속)
+  if (hitStop > 0) {
+    hitStop = Math.max(0, hitStop - dt);
+    if (flashTime > 0) flashTime = Math.max(0, flashTime - dt);   // 하얀 번쩍임은 멈춰 있는 동안에도 사라지게 (화면이 뿌옇게 남지 않게)
+    return;
+  }
+  updateKick(dt);
+
   // 라운드를 끝내는 격파 순간 잠깐 느리게 (카메라는 원래 속도로 다가감)
   const realDt = dt;
   if (slowMoTime > 0) {
@@ -366,6 +378,7 @@ function update(dt) {
     t.shownHP = t.shownHP + (t.hp - t.shownHP) * (1 - Math.exp(-dt * 3));
     t.recoil = Math.max(0, t.recoil - dt * 4);
     t.hitFlash = Math.max(0, t.hitFlash - dt * 5);
+    updateTankSlide(t, dt);               // 폭발에 밀려 미끄러짐
     updateTankFall(t, dt);                // 부서진 탱크도 땅이 파이면 떨어짐
     updateWreckSmoke(t, dt);
   }
@@ -445,7 +458,7 @@ function updatePlay(dt) {
       if (anyDown(keys.left) && !anyDown(keys.right)) moveTank(t, -1, dt);
       if (anyDown(keys.right) && !anyDown(keys.left)) moveTank(t, 1, dt);
     }
-    // 무기 바꾸기 (힘 모으는 중에는 안 됨): 바꾸기 키로 차례대로, 숫자 1 ~ 4로 바로
+    // 무기 바꾸기 (힘 모으는 중에는 안 됨): 바꾸기 키로 차례대로, 숫자 1 ~ 6으로 바로
     if (!t.charging) {
       const before = t.weapon;
       if (anyPressed(keys.weapon)) cycleWeapon(t);
@@ -522,7 +535,7 @@ function updatePlay(dt) {
 
 function launch(t) {
   lastShooter = t;
-  if (gameMode === "pve" && t.team === "blue") pveShots = pveShots + 1;
+  if (gameMode === "pve" && t.team === "blue" && !WEAPONS[t.weapon].warp) pveShots = pveShots + 1;   // 순간이동은 명중률에 안 셈
   fireShell(t);
   phase = "fly";
   phaseTime = 0;

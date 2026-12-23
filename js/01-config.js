@@ -84,13 +84,16 @@ const CONFIG = {
 //   radius / damage: 기본 폭발 크기(blastRadius)·데미지(maxDamage)에 곱하는 값
 //   shells + spread: 한 번에 여러 발을 몇 도씩 벌려 쏨
 //   splitInto: 가장 높이 올라갔을 때 이만큼 작은 포탄으로 갈라짐 (childRadius / childDamage / splitSpread)
-//   차례일 때 숫자 1 ~ 4 키로 바로 고를 수도 있어요.
+//   bounces: 땅에 닿으면 이만큼 튕긴 뒤에 터짐,  warp: 터지지 않고 쏜 탱크가 떨어진 곳으로 순간이동
+//   차례일 때 숫자 1 ~ 6 키로 바로 고를 수도 있어요.
 const WEAPONS = [
   { id: "basic",  name: "기본탄", desc: "무제한",            count: -1, color: "#ffffff", radius: 1,   damage: 1 },
   { id: "spread", name: "산탄",   desc: "3발이 부채꼴로",    count: 2,  color: "#8ff0b4", radius: 0.65, damage: 0.55, shells: 3, spread: 5, size: 0.8 },
   { id: "split",  name: "분열탄", desc: "꼭대기에서 5개로",  count: 1,  color: "#9fd3ff", radius: 0.8, damage: 0.8, size: 1.1,
     splitInto: 5, splitSpread: 55, childRadius: 0.55, childDamage: 0.4 },
-  { id: "heavy",  name: "대형탄", desc: "아주 큰 폭발",      count: 1,  color: "#ff8a80", radius: 1.6, damage: 1.3, size: 1.5 }
+  { id: "heavy",  name: "대형탄", desc: "아주 큰 폭발",      count: 1,  color: "#ff8a80", radius: 1.6, damage: 1.3, size: 1.5 },
+  { id: "bounce", name: "튕김탄", desc: "땅에서 두 번 튕김",  count: 1,  color: "#ffd166", radius: 0.9, damage: 0.9, bounces: 2 },
+  { id: "warp",   name: "순간이동탄", desc: "떨어진 곳으로 이동", count: 1, color: "#c39bff", radius: 0, damage: 0, size: 0.9, warp: true }
 ];
 
 // ----- 재미 요소 (js/15-events.js) -----
@@ -101,8 +104,11 @@ const EVENTS = {
   crateFallSpeed: 190,    // 낙하산 상자가 내려오는 속도
   crateHeal: 25,          // 체력 상자가 회복해 주는 양
   crateItems: [           // 상자에서 나오는 것과 나올 확률 비율
-    { item: "heavy", weight: 3 }, { item: "split", weight: 2 }, { item: "spread", weight: 2 }, { item: "heal", weight: 2 }
+    { item: "heavy", weight: 3 }, { item: "split", weight: 2 }, { item: "spread", weight: 2 }, { item: "heal", weight: 2 },
+    { item: "bounce", weight: 2 }, { item: "warp", weight: 1 }, { item: "shield", weight: 2 }
   ],
+  shieldCut: 0.5,         // 방어막: 다음에 맞는 한 번(한 발사)의 데미지에 곱함
+  knockback: 300,         // 폭발이 탱크를 밀어내는 세기 (0이면 안 밀림. 한가운데 맞으면 약 75픽셀 밀려남)
   // 맞혔을 때
   directBonus: 1.25,      // 포탄이 탱크 몸통에 바로 맞으면(직격) 데미지 배수
   // 둘이 하기 전용

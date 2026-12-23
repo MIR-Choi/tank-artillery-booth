@@ -9,6 +9,7 @@ const TRAIL_LENGTH = 90; // 포탄 뒤에 남는 궤적 길이 (점 개수)
 const TRAIL_FADE_TIME = 1.2;   // 포탄이 사라진 뒤 궤적이 남아 있는 시간 (초)
 let fadingTrails = [];   // 사라진 포탄의 궤적 { points, t(남은 시간) }
 let volleyHit = false;   // 이번에 쏜 포탄 중 하나라도 적을 맞혔는지 (명중률 계산용)
+let volleyWarp = false;  // 이번에 쏜 게 순간이동탄인지 (연속 명중이 끊기지 않게)
 
 function weaponIndex(id) {
   for (let i = 0; i < WEAPONS.length; i++) {
@@ -52,7 +53,8 @@ function makeShell(x, y, vx, vy, owner, o) {
     path: o.path || [{ x: x, y: y }],      // 처음부터 끝까지 날아간 길 (지난번 궤적 표시용)
     primary: o.primary === true,
     radius: o.radius, damage: o.damage, size: o.size || 1,
-    splitInto: o.splitInto || 0, weapon: o.weapon
+    splitInto: o.splitInto || 0, weapon: o.weapon,
+    bounces: o.bounces || 0
   };
 }
 
@@ -66,10 +68,11 @@ function fireShell(t) {
     const off = (k - (n - 1) / 2) * (w.spread || 0) * Math.PI / 180;   // 산탄: 조금씩 다른 각도로
     shells.push(makeShell(m.x, m.y, Math.cos(a + off) * speed, -Math.sin(a + off) * speed, t, {
       primary: k === Math.floor(n / 2), radius: w.radius, damage: w.damage, size: w.size,
-      splitInto: w.splitInto || 0, weapon: w
+      splitInto: w.splitInto || 0, weapon: w, bounces: w.bounces || 0
     }));
   }
   volleyHit = false;
+  volleyWarp = w.warp === true;
   if (w.count > 0) {
     t.ammo[w.id] = t.ammo[w.id] - 1;
     showFloater(t.x, t.y - 80 * t.scale, w.name + "!", w.color);
@@ -78,6 +81,8 @@ function fireShell(t) {
   t.lastAngle = t.angle;
   t.charging = false;
   t.recoil = 1;
+  camKick(-Math.cos(a) * 7, Math.sin(a) * 7);          // 쏜 반대쪽으로 화면이 툭
+  shake(0.12, 3);
   soundFire();
   if (w.id === "heavy") tone(70, 0.4, "sine", 0.5, 35);
   // 포구 불꽃
@@ -100,7 +105,8 @@ function updateShells(dt) {
   for (let i = 0; i < list.length; i++) updateShell(list[i], dt);
   if (shells.length === 0) {
     if (volleyHit && gameMode === "pve" && lastShooter !== null && lastShooter.team === "blue") pveHits = pveHits + 1;
-    eventsOnVolleyEnd(lastShooter, volleyHit);
+    if (!volleyWarp) eventsOnVolleyEnd(lastShooter, volleyHit);
+    breakShields();
     startSettle();
   }
 }
@@ -141,6 +147,7 @@ function updateShell(s, dt) {
       return;
     }
     if (s.y >= groundY(s.x)) {
+      if (s.bounces > 0 && bounceShell(s)) continue;       // 튕김탄: 땅에서 튕겨 오름
       explode(s);
       return;
     }
@@ -191,7 +198,77 @@ function splitShell(s) {
   tone(900, 0.12, "triangle", 0.12, 400);
 }
 
+// 튕김탄: 땅의 기울기에 맞춰 튕겨 나감 (너무 느리면 그냥 터짐)
+function bounceShell(s) {
+  const slope = (groundY(s.x + 4) - groundY(s.x - 4)) / 8;
+  const len = Math.sqrt(slope * slope + 1);
+  const nx = slope / len, ny = -1 / len;                       // 땅에서 위로 향하는 방향
+  const dot = s.vx * nx + s.vy * ny;
+  if (dot >= 0) return false;
+  let vx = (s.vx - 2 * dot * nx) * 0.62;
+  let vy = (s.vy - 2 * dot * ny) * 0.62;
+  if (vx * vx + vy * vy < 110 * 110) return false;
+  s.vx = vx;
+  s.vy = vy;
+  s.y = groundY(s.x) - 2;
+  s.bounces = s.bounces - 1;
+  carveCrater(s.x, s.y + 2, 10);
+  for (let k = 0; k < 10; k++) {
+    const a = rand(-Math.PI, 0), sp = rand(60, 200);
+    addParticle(s.x, s.y, Math.cos(a) * sp, Math.sin(a) * sp, rand(0.25, 0.5), rand(2, 3.5), k % 2 === 0 ? "#ffd166" : currentTheme().dirtTop, CONFIG.gravity * 0.5, k % 2 === 0);
+  }
+  addBlast(s.x, s.y, 26);
+  tone(520 + s.bounces * 180, 0.1, "triangle", 0.2, 900);
+  return true;
+}
+
+// 순간이동탄: 쏜 탱크가 떨어진 곳으로 (다른 탱크와 겹치지 않게 조금 비켜서, 살짝 위에서 떨어짐)
+function warpShell(s) {
+  const t = s.owner;
+  let x = clamp(s.x, 24, WORLD_W - 24);
+  for (let k = 0; k < tanks.length; k++) {
+    const o = tanks[k];
+    if (o === t || o.dead) continue;
+    const gap = (24 + 22) * Math.max(o.scale, t.scale) + 6;
+    if (Math.abs(o.x - x) < gap) x = clamp(o.x + (t.x < o.x ? -gap : gap), 24, WORLD_W - 24);
+  }
+  warpPuff(t.x, tankCenterY(t));
+  t.x = x;
+  t.y = groundY(x) - 50;
+  t.vy = 0;
+  t.vx = 0;
+  t.facing = foeDirection(t);
+  warpPuff(t.x, tankCenterY(t));
+  showFloater(t.x, t.y - 70 * t.scale, "순간이동!", "#c39bff");
+  tone(300, 0.35, "sine", 0.3, 1400);
+  tone(1400, 0.25, "triangle", 0.12, 500);
+  camTargetX = x;
+}
+function warpPuff(x, y) {
+  addBlast(x, y, 70);
+  for (let k = 0; k < 22; k++) {
+    const a = rand(0, Math.PI * 2), sp = rand(40, 200);
+    addParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rand(0.3, 0.7), rand(2, 4), k % 2 === 0 ? "#c39bff" : "#ffffff", 0, true);
+  }
+}
+// 가장 가까운 적 쪽 방향 (1 오른쪽, -1 왼쪽)
+function foeDirection(t) {
+  let near = null;
+  for (let k = 0; k < tanks.length; k++) {
+    const o = tanks[k];
+    if (o.dead || o.team === t.team) continue;
+    if (near === null || Math.abs(o.x - t.x) < Math.abs(near.x - t.x)) near = o;
+  }
+  if (near === null) return t.facing;
+  return near.x >= t.x ? 1 : -1;
+}
+
 function explode(s) {
+  if (s.weapon !== undefined && s.weapon.warp) {             // 순간이동탄은 터지지 않음
+    removeShell(s);
+    warpShell(s);
+    return;
+  }
   const x = s.x, y = s.y;
   removeShell(s);
   const r = CONFIG.blastRadius * s.radius * blastScale();
@@ -203,6 +280,14 @@ function explode(s) {
   shake(0.25 + 0.15 * big, 6 + 7 * big);
   flashTime = 0.12;
   addBlast(x, y, r * 1.8);
+  camKick(0, 4 + 5 * big);                              // 쾅 하고 화면이 아래로 눌림
+  if (x >= 0 && x <= WORLD_W && y >= groundY(x) - 30) {  // 땅을 따라 양옆으로 퍼지는 흙먼지 물결
+    for (let i = 0; i < 12 * clamp(big, 0.5, 1.6); i++) {
+      const side = i % 2 === 0 ? 1 : -1;
+      const gx = clamp(x + side * rand(0, r * 0.5), 0, WORLD_W);
+      addSmoke(gx, groundY(gx) - 4, side * rand(160, 340) * Math.sqrt(big), rand(-22, -4), rand(0.5, 0.9), rand(7, 13) * Math.sqrt(big), "rgba(125, 110, 100, 0.42)");
+    }
+  }
 
   // 흙과 불꽃 (작은 폭발은 조금만)
   const theme = currentTheme();
@@ -248,7 +333,22 @@ function explode(s) {
       const ratio = clamp((d - 10) / (reach - 10), 0, 1);
       // 직격 보너스: 둘이 하기는 둘 다, 혼자 하기는 내가 쏜 것만 (컴퓨터는 늘 정확히 노려서)
       const direct = s.directTank === t && t !== lastShooter && lastShooter !== null && (gameMode === "pvp" || lastShooter.ai === null);
-      const dmg = Math.max(1, Math.round(maxDmg * (1 - ratio) * (direct ? EVENTS.directBonus : 1)));
+      let dmg = Math.max(1, Math.round(maxDmg * (1 - ratio) * (direct ? EVENTS.directBonus : 1)));
+      if (t.shield) {                                  // 방어막: 이번 발사 동안 데미지 절반 (발사가 끝나면 깨짐)
+        dmg = Math.max(1, Math.round(dmg * EVENTS.shieldCut));
+        t.shieldHit = true;
+      }
+      // 폭발에 밀려남 (가운데일수록 세게, 살짝 튀어 오름)
+      if (EVENTS.knockback > 0) {
+        let dir = Math.sign(dx);
+        if (Math.abs(dx) < 3) dir = lastShooter !== null && lastShooter !== t ? Math.sign(t.x - lastShooter.x) || 1 : (Math.random() < 0.5 ? -1 : 1);
+        const push = EVENTS.knockback * (1 - ratio) * Math.sqrt(big);
+        t.vx = clamp(t.vx + dir * push, -420, 420);
+        if (t.y >= groundY(t.x) - 0.5) {
+          t.y = t.y - 1;
+          t.vy = -push * 0.4;
+        }
+      }
       const before = t.hp;
       t.hp = Math.max(0, t.hp - dmg);
       if (gameMode === "pve" && lastShooter !== null && lastShooter.team === "blue" && t.team === "red") {
@@ -268,16 +368,25 @@ function explode(s) {
         text = "격파! -" + total;
         color = "#ff9f1c";
       }
+      const fsize = t.hp <= 0 ? 58 : clamp(24 + total * 0.6, 26, 54);   // 많이 깎일수록 큰 숫자
       if (merge) {
         f.text = text;
         f.color = color;
+        f.size = fsize;
         f.t = 0;                                   // 다시 톡 튀어 오르게
       } else {
-        showFloater(t.x, t.y - 60 * t.scale, text, color);
+        showFloater(t.x, t.y - 60 * t.scale, text, color, fsize);
         t.dmgFloater = floaters[floaters.length - 1];
       }
       t.hitFlash = 1;
-      soundHit();
+      // 타격감: 잠깐 멈춤 + 충격선 + 화면이 맞은 쪽으로 툭 + 살짝 확대
+      hitPause(t.hp <= 0 ? 0.2 : clamp(0.04 + dmg * 0.0025, 0.05, 0.13));
+      addImpact(t.x, tankCenterY(t), clamp(40 + dmg * 1.6, 45, 120) * t.scale);
+      const away = Math.sign(t.x - x) || 1;
+      camKick(away * clamp(dmg * 0.3, 3, 14), clamp(dmg * 0.2, 2, 10));
+      cam.zoom = cam.zoom * (1 + clamp(dmg / 600, 0.02, 0.08));
+      shake(0.3 + dmg * 0.006, 6 + dmg * 0.25);
+      soundHit(dmg, direct);
       if (t.hp <= 0) {
         destroyTank(t);
         if (lastShooter !== null && t.team !== lastShooter.team) kills = kills + 1;

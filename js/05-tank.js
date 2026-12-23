@@ -24,6 +24,7 @@ function makeTank(o) {
     scale: o.scale || 1,                    // 크기 (보스는 더 큼)
     x: o.x,
     y: 0,
+    vx: 0,                                  // 폭발에 밀려 미끄러지는 속도
     vy: 0,
     tilt: 0,                                // 땅 경사에 맞춰 기울어진 각도 (라디안)
     facing: o.x < WORLD_W / 2 ? 1 : -1,     // 1 = 오른쪽, -1 = 왼쪽
@@ -44,6 +45,7 @@ function makeTank(o) {
     recoil: 0,                              // 쏜 직후 포신이 뒤로 밀리는 정도 (1 → 0)
     hitFlash: 0,                            // 맞은 직후 하얗게 번쩍이는 정도 (1 → 0)
     streak: 0,                              // 연달아 맞힌 횟수
+    shield: false,                          // 방어막 (보급 상자)
     dead: false
   };
 }
@@ -112,7 +114,29 @@ function updateTankFall(t, dt) {
 }
 
 function isTankFalling(t) {
-  return t.y < groundY(t.x) - 0.5;
+  return t.y < groundY(t.x) - 0.5 || Math.abs(t.vx) > 4;
+}
+
+// 폭발에 밀려 옆으로 미끄러짐 (가파른 벽에 막히면 멈춤, 낭떠러지면 떨어짐)
+function updateTankSlide(t, dt) {
+  if (t.vx === 0) return;
+  const onGround = t.y >= groundY(t.x) - 0.5;
+  const step = t.vx * dt;
+  const newX = clamp(t.x + step, 20, WORLD_W - 20);
+  if (onGround && Math.abs(step) > 0 && (groundY(t.x) - groundY(newX)) / Math.abs(step) > CONFIG.maxClimb * 1.5) {
+    t.vx = 0;                                                 // 벽에 쿵
+    return;
+  }
+  const wasOnGround = onGround;
+  t.x = newX;
+  if (wasOnGround && t.y >= groundY(t.x) - 4) t.y = groundY(t.x);
+  if (newX <= 20 || newX >= WORLD_W - 20) t.vx = 0;
+  t.vx = t.vx * Math.exp(-dt * (wasOnGround ? 4 : 0.6));    // 땅에선 마찰로 금방 멈춤
+  if (wasOnGround && Math.random() < dt * 30) {
+    addSmoke(t.x - Math.sign(t.vx) * 18 * t.scale, t.y - 3, -t.vx * 0.2, rand(-30, -10), rand(0.4, 0.7), rand(4, 7), "rgba(150, 130, 110, 0.45)");
+  }
+  if (Math.abs(t.vx) < 4) t.vx = 0;
+  updateTilt(t);
 }
 
 // 지금 차례인 탱크가 좌우로 움직이기

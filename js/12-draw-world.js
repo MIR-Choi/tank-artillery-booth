@@ -237,13 +237,13 @@ function drawBackground(theme) {
     ctx.fillStyle = halo;
     ctx.fillRect(900, 20, 300, 300);
     const face = ctx.createRadialGradient(1038, 158, 6, 1050, 170, 46);
-    face.addColorStop(0, "#fffdf0");
-    face.addColorStop(1, "#efe2b0");
+    face.addColorStop(0, "#f4eed6");                 // 너무 하얗면 빛 번짐에 묻혀 무늬가 안 보여서 살짝 낮춤
+    face.addColorStop(1, "#d8ca98");
     ctx.fillStyle = face;
     ctx.beginPath();
     ctx.arc(1050, 170, 44, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = "rgba(190, 175, 130, 0.4)";
+    ctx.fillStyle = "rgba(160, 145, 105, 0.55)";
     ctx.beginPath();
     ctx.arc(1036, 160, 9, 0, Math.PI * 2);
     ctx.moveTo(1069, 182);
@@ -262,6 +262,8 @@ function drawBackground(theme) {
   }
   ctx.globalAlpha = 1;
 
+  if (theme.moon) drawMoonRays(now);
+
   // 먼 산 세 겹 (멀수록 천천히 움직이고 안개에 묻힘) — 가장 가까운 겹에는 나무
   drawFarHills(theme.far1, 0.12, 360, 80, farSeed[0], farSeed[1], null);
   ctx.globalAlpha = 0.5;
@@ -276,9 +278,65 @@ function drawBackground(theme) {
   ctx.globalAlpha = 1;
 }
 
+// 색 섞기: "#rrggbb" 와 "r, g, b" 를 t 비율로 → "rgb(...)"
+function hexRGB(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function glowRGB(theme) {
+  const m = theme.glow.match(/[\d.]+/g);
+  return [+m[0], +m[1], +m[2]];
+}
+function mixRGB(a, b, t) {
+  return "rgb(" + Math.round(a[0] + (b[0] - a[0]) * t) + ", " + Math.round(a[1] + (b[1] - a[1]) * t) + ", " + Math.round(a[2] + (b[2] - a[2]) * t) + ")";
+}
+// 먼 산 색: 능선 쪽은 지평선 빛을 받아 밝고, 아래로 갈수록 어두움 (산마다 겹이 또렷하게 구분됨)
+const farHillColors = new Map();
+function farHillShade(color, lift) {
+  const theme = state === "title" ? THEMES[4] : currentTheme();
+  const key = color + theme.glow + lift;
+  let c = farHillColors.get(key);
+  if (c === undefined) {
+    const base = hexRGB(color);
+    c = { top: mixRGB(base, glowRGB(theme), lift), bottom: mixRGB(base, [0, 0, 0], 0.3), rim: "rgba(" + glowRGB(theme).join(", ") + ", 0.35)" };
+    farHillColors.set(key, c);
+  }
+  return c;
+}
+
+// 달빛 줄기: 달에서 아래로 퍼지는 희미한 빛 기둥 몇 개 (산 뒤에 그려서 산에 가려짐)
+function drawMoonRays(now) {
+  const mx = 1050, my = 170;
+  ctx.globalCompositeOperation = "lighter";
+  for (let i = 0; i < 5; i++) {
+    const a = Math.PI * (0.56 + i * 0.075) + Math.sin(now * 0.15 + i * 1.7) * 0.02;   // 아래 왼쪽으로
+    const w = 0.035 + 0.02 * ((i * 7) % 3);
+    const len = 900;
+    const alpha = 0.022 + 0.012 * Math.sin(now * 0.4 + i * 2.3);
+    const sx = mx + Math.cos(a) * 60, sy = my + Math.sin(a) * 60;   // 달 가장자리 밖에서 시작 (달 둘레가 하얗게 뭉치지 않게)
+    const g = ctx.createLinearGradient(sx, sy, mx + Math.cos(a) * len, my + Math.sin(a) * len);
+    g.addColorStop(0, "rgba(255, 246, 210, 0)");
+    g.addColorStop(0.15, "rgba(255, 246, 210, " + alpha + ")");
+    g.addColorStop(1, "rgba(255, 246, 210, 0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(sx + Math.cos(a + Math.PI / 2) * 14, sy + Math.sin(a + Math.PI / 2) * 14);
+    ctx.lineTo(mx + Math.cos(a - w) * len, my + Math.sin(a - w) * len);
+    ctx.lineTo(mx + Math.cos(a + w) * len, my + Math.sin(a + w) * len);
+    ctx.lineTo(sx + Math.cos(a - Math.PI / 2) * 14, sy + Math.sin(a - Math.PI / 2) * 14);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.globalCompositeOperation = "source-over";
+}
+
 function drawFarHills(color, parallax, base, amp, s1, s2, props) {
   const yScale = 0.4 + 0.6 * cam.zoom;
-  ctx.fillStyle = color;
+  const shade = farHillShade(color, 0.12 + (0.45 - parallax) * 0.35);   // 멀수록 지평선 빛을 더 받음
+  const grad = ctx.createLinearGradient(0, SCREEN_H - (base + amp * 1.5) * yScale, 0, SCREEN_H - (base - amp * 2.5) * yScale);
+  grad.addColorStop(0, shade.top);
+  grad.addColorStop(1, shade.bottom);
+  ctx.fillStyle = grad;
   ctx.beginPath();
   ctx.moveTo(0, SCREEN_H);
   for (let sx = 0; sx <= SCREEN_W; sx += 8) {
@@ -296,9 +354,10 @@ function drawFarHills(color, parallax, base, amp, s1, s2, props) {
     const h = base + amp * Math.sin(u / 180 + s1) + amp * 0.5 * Math.sin(u / 67 + s2);
     if (sx === 0) ctx.moveTo(sx, SCREEN_H - h * yScale); else ctx.lineTo(sx, SCREEN_H - h * yScale);
   }
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.07)";
+  ctx.strokeStyle = shade.rim;
   ctx.lineWidth = 1.5;
   ctx.stroke();
+  ctx.fillStyle = shade.bottom;                         // 나무 실루엣은 산 아래쪽 색 (또렷한 그림자)
   if (props === null) return;
   // 맵마다 다른 실루엣: 산 위 일정 간격마다 '가짜 무작위'로 심기 (카메라가 움직여도 같은 자리)
   const density = { pine: 0.45, round: 0.4, cactus: 0.16, spire: 0.14, rock: 0.3 }[props] || 0.45;
@@ -496,7 +555,11 @@ function drawAmbient() {
     } else {
       const blink = 0.5 + 0.5 * Math.sin(now * (kind === "ember" ? 6 : 2.2) + a.ph * 3);
       const rgb = kind === "ember" ? "255, 130, 50" : (currentThemeIsMoon() ? "180, 205, 255" : "215, 255, 120");
-      drawGlow(rgb, a.x, a.y, 4 + a.d * 5, (0.2 + 0.7 * blink) * (a.d / 1.3));
+      const al = (0.2 + 0.7 * blink) * (a.d / 1.3);
+      drawGlow(rgb, a.x, a.y, 2.5 + a.d * 3.5, al * 0.8);            // 작은 빛 번짐 + 또렷한 심
+      ctx.globalAlpha = al;
+      ctx.fillStyle = kind === "ember" ? "#ffd2a0" : "#f4ffd8";
+      ctx.fillRect(a.x - 0.8, a.y - 0.8, 1.6, 1.6);
     }
   }
   ctx.globalAlpha = 1;
@@ -548,14 +611,16 @@ function drawVignette() {
 
 // ----- 월드 좌표로 그리기 시작/끝 -----
 function beginWorld() {
-  let sx = 0, sy = 0;
+  let sx = 0, sy = 0, rot = 0;
   if (shakeTime > 0) {
     const p = shakePower * (shakeTime / shakeTotal);
     sx = rand(-p, p);
     sy = rand(-p, p);
+    rot = rand(-p, p) * 0.0008;                      // 세게 흔들릴 땐 화면이 살짝 기울기도
   }
   ctx.save();
-  ctx.translate(SCREEN_W / 2 + sx, SCREEN_H + sy);
+  ctx.translate(SCREEN_W / 2 + sx + kickX, SCREEN_H + sy + kickY);
+  if (rot !== 0) ctx.rotate(rot);
   ctx.scale(cam.zoom, cam.zoom);
   ctx.translate(-cam.x, -SCREEN_H);
 }
@@ -643,6 +708,16 @@ function refreshTerrainCanvas(theme) {
     c.lineWidth = 110;
     c.stroke();
   }
+
+  // (2-2) 하늘빛: 표면 가까운 흙이 하늘(지평선) 색을 은은하게 받음
+  c.beginPath();
+  for (let x = px0; x <= px1; x += 3) {
+    const y = ground[x] + 24;
+    if (x === px0) c.moveTo(x, y); else c.lineTo(x, y);
+  }
+  c.strokeStyle = "rgba(" + glowRGB(theme).join(", ") + ", 0.05)";
+  c.lineWidth = 30;
+  c.stroke();
 
   // (3) 박힌 돌멩이 (같은 x에는 늘 같은 돌 → 일부만 다시 그려도 이어짐)
   for (let x = px0 - (px0 % 5); x <= px1; x += 5) {
@@ -933,14 +1008,15 @@ function drawTank(t, isTurn) {
   const look = wreck ? WRECK_LOOK : t;
   const g = tankGradients(look);
   const f = t.facing;
-  const kick = wreck ? 0 : -f * t.recoil * t.recoil * 3 * k;      // 쏜 직후 살짝 뒤로 밀림
+  const kick = wreck ? 0 : -f * t.recoil * t.recoil * 5 * k;      // 쏜 직후 살짝 뒤로 밀림
+  const sq = wreck ? 0 : t.hitFlash * t.hitFlash * 0.22;          // 맞은 직후 납작하게 찌그러졌다 돌아옴
   const now = performance.now();
 
   // ---- 몸통 (기울어진 좌표, 앞쪽이 +x가 되게 뒤집음) ----
   ctx.save();
   ctx.translate(t.x + kick, t.y);
   ctx.rotate(t.tilt);
-  ctx.scale(k, k);
+  ctx.scale(k * (1 + sq), k * (1 - sq));
 
   // 땅에 닿는 그림자 (부드럽게 두 겹)
   ctx.fillStyle = "rgba(0, 0, 0, 0.22)";
@@ -1416,13 +1492,48 @@ function drawBlasts() {
   }
 }
 
+// 맞은 자리에서 사방으로 뻗는 하얀 충격선 (아주 잠깐)
+function drawImpacts() {
+  for (let i = 0; i < impacts.length; i++) {
+    const m = impacts[i];
+    const f = m.t / IMPACT_TIME;
+    const ease = 1 - (1 - f) * (1 - f);
+    ctx.fillStyle = "rgba(255, 255, 255, " + (1 - f) + ")";
+    for (let k = 0; k < 12; k++) {
+      const a = m.rot + k * Math.PI / 6 + (k % 3) * 0.15;
+      const len = m.size * (k % 2 === 0 ? 1 : 0.65);
+      const r0 = m.size * 0.25 + len * 0.5 * ease, r1 = m.size * 0.35 + len * (0.6 + 0.8 * ease);
+      const w = 0.07 * (1 - f * 0.6);
+      ctx.beginPath();
+      ctx.moveTo(m.x + Math.cos(a - w) * r0, m.y + Math.sin(a - w) * r0);
+      ctx.lineTo(m.x + Math.cos(a) * r1, m.y + Math.sin(a) * r1);
+      ctx.lineTo(m.x + Math.cos(a + w) * r0, m.y + Math.sin(a + w) * r0);
+      ctx.closePath();
+      ctx.fill();
+    }
+    if (f < 0.45) {
+      ctx.globalAlpha = 1 - f / 0.45;
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.size * 0.28 * (1 - f), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+  }
+}
+
 function drawFloaters() {
   for (let i = 0; i < floaters.length; i++) {
     const f = floaters[i];
     const s = worldToScreen(f.x, f.y);
     ctx.globalAlpha = clamp(1.6 - f.t, 0, 1);
-    const pop = f.t < 0.15 ? 0.6 + f.t / 0.15 * 0.4 : 1;
-    bigText(f.text, s.x, s.y - f.t * 50, 30 * pop, f.color, "center", "rgba(0, 0, 0, 0.55)", 5);
+    // 톡 튀어나와 크게 부풀었다가 제자리로 (큰 숫자는 처음에 부르르 떨림)
+    let pop = 1;
+    if (f.t < 0.08) pop = 0.5 + f.t / 0.08 * 0.85;
+    else if (f.t < 0.22) pop = 1.35 - (f.t - 0.08) / 0.14 * 0.35;
+    const size = f.size || 30;
+    const jit = size > 36 && f.t < 0.3 ? (0.3 - f.t) * (size - 30) * 0.25 : 0;
+    bigText(f.text, s.x + rand(-jit, jit), s.y - f.t * 50 + rand(-jit, jit), size * pop, f.color, "center", "rgba(0, 0, 0, 0.55)", 5);
   }
   ctx.globalAlpha = 1;
 }

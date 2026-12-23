@@ -169,8 +169,15 @@ function collectCrate(c, t) {
   crates.splice(i, 1);
   let item = c.item;
   if (item === "heal" && t.hp >= t.maxHP) item = "heavy";       // 체력이 가득이면 대신 대형탄
+  if (item === "shield" && t.shield) item = "heavy";            // 이미 방어막이 있으면 대신 대형탄
   let text, color;
-  if (item === "heal") {
+  if (item === "shield") {
+    t.shield = true;
+    t.shieldHit = false;
+    t.shieldT = 0;
+    text = "방어막!";
+    color = "#7fdcff";
+  } else if (item === "heal") {
     const before = t.hp;
     t.hp = Math.min(t.maxHP, t.hp + EVENTS.crateHeal);
     text = "체력 +" + Math.round(t.hp - before);
@@ -192,6 +199,59 @@ function collectCrate(c, t) {
   for (let k = 0; k < 6; k++) {                                   // 부서진 나무 조각
     const a = rand(-Math.PI * 0.9, -Math.PI * 0.1), sp = rand(120, 260);
     addChunk(c.x, cy, Math.cos(a) * sp, Math.sin(a) * sp, rand(0.7, 1.1), rand(3, 5), k % 2 === 0 ? "#b98545" : "#7a5228");
+  }
+}
+
+// 발사가 끝났을 때: 이번에 맞은 방어막은 깨짐
+function breakShields() {
+  for (let k = 0; k < tanks.length; k++) {
+    const t = tanks[k];
+    if (!t.shield || !t.shieldHit) continue;
+    t.shield = false;
+    t.shieldHit = false;
+    const cy = tankCenterY(t);
+    showFloater(t.x, t.y - 100 * t.scale, "방어막 깨짐", "#7fdcff");
+    tone(1800, 0.25, "triangle", 0.15, 600);
+    for (let i = 0; i < 20; i++) {
+      const a = rand(0, Math.PI * 2), sp = rand(80, 240);
+      addParticle(t.x + Math.cos(a) * 34 * t.scale, cy + Math.sin(a) * 30 * t.scale, Math.cos(a) * sp, Math.sin(a) * sp, rand(0.3, 0.6), rand(2, 3.5), i % 2 === 0 ? "#7fdcff" : "#ffffff", CONFIG.gravity * 0.3, true);
+    }
+  }
+}
+
+// 방어막 (월드 좌표, 탱크 위에 투명한 비눗방울)
+function drawShields() {
+  const now = performance.now() / 1000;
+  for (let k = 0; k < tanks.length; k++) {
+    const t = tanks[k];
+    if (!t.shield || t.dead) continue;
+    const cy = tankCenterY(t) - 6 * t.scale;
+    const rx = 40 * t.scale, ry = 34 * t.scale;
+    const pulse = 1 + Math.sin(now * 3 + k) * 0.03;
+    drawGlow("127, 220, 255", t.x, cy, rx * 1.6, 0.22);
+    ctx.globalAlpha = 1;
+    ctx.save();
+    ctx.translate(t.x, cy);
+    ctx.scale(pulse, pulse);
+    const fill = ctx.createRadialGradient(-rx * 0.3, -ry * 0.4, 0, 0, 0, rx);
+    fill.addColorStop(0, "rgba(200, 245, 255, 0.10)");
+    fill.addColorStop(0.75, "rgba(127, 220, 255, 0.06)");
+    fill.addColorStop(1, "rgba(127, 220, 255, 0.28)");
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(160, 235, 255, 0.7)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    // 둘레를 도는 반짝임
+    const a = now * 2.2 + k;
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, a, a + 0.6);
+    ctx.stroke();
+    ctx.restore();
   }
 }
 

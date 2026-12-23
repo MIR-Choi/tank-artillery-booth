@@ -68,7 +68,19 @@ function soundExplosion(size)   {
   noise(0.25 * size, 0.3, 3000, "highpass");      // 파편 튀는 소리
   tone(75, 0.7 * size, "sine", 0.6, 26);          // 낮게 울리는 소리
 }
-function soundHit()             { tone(820, 0.14, "square", 0.05, 560); tone(1240, 0.1, "triangle", 0.06, 900); }
+// 탱크가 맞았을 때: 데미지가 클수록 묵직하게 (direct = 직격이면 쇠 울리는 소리)
+let lastHitSound = 0;
+function soundHit(dmg, direct) {
+  const k = clamp((dmg || 20) / 45, 0.3, 1.4);
+  const now = performance.now();
+  if (now - lastHitSound < 60) return;                         // 산탄·분열탄이 한꺼번에 맞으면 한 번만 (소리가 찢어지지 않게)
+  lastHitSound = now;
+  tone(820, 0.14, "square", 0.05, 560);
+  tone(1240, 0.1, "triangle", 0.06, 900);
+  tone(62, 0.18 + 0.25 * k, "sine", 0.45 + 0.35 * k, 28);     // 쿵
+  noise(0.1 + 0.08 * k, 0.35 * k, 1600);                       // 퍽
+  if (direct) { tone(2300, 0.35, "triangle", 0.07, 2100); tone(1720, 0.3, "sine", 0.06, 1650); }
+}
 function soundSelect()          { tone(520, 0.06, "triangle", 0.14); }
 function soundStart()           { tone(523, 0.08, "triangle", 0.2); tone(784, 0.08, "triangle", 0.2, null, 0.07); tone(1047, 0.16, "triangle", 0.2, null, 0.14); }
 

@@ -8,6 +8,31 @@ let flashTime = 0;
 const SLOW_MO_TIME = 0.9;   // 라운드를 끝내는 격파 순간 느려지는 시간 (실제 초)
 const SLOW_MO_SPEED = 0.3;  // 그동안 게임 속도
 let slowMoTime = 0;
+// 타격감: 맞는 순간 잠깐 멈춤(히트 스톱), 화면이 한쪽으로 툭 밀렸다 돌아옴(킥), 맞은 자리에 번쩍이는 충격선
+let hitStop = 0;
+let kickX = 0, kickY = 0;
+let impacts = [];
+function hitPause(sec) {
+  hitStop = Math.max(hitStop, sec);
+}
+function camKick(dx, dy) {
+  if (!CONFIG.screenShake) return;
+  kickX = clamp(kickX + dx, -24, 24);
+  kickY = clamp(kickY + dy, -24, 24);
+}
+function addImpact(x, y, size) {
+  impacts.push({ x: x, y: y, size: size, t: 0, rot: rand(0, Math.PI * 2) });
+}
+const IMPACT_TIME = 0.18;
+function updateKick(dt) {
+  const d = Math.exp(-dt * 11);
+  kickX = kickX * d;
+  kickY = kickY * d;
+  for (let i = impacts.length - 1; i >= 0; i--) {
+    impacts[i].t = impacts[i].t + dt;
+    if (impacts[i].t > IMPACT_TIME) impacts.splice(i, 1);
+  }
+}
 
 // glow = true면 빛나는 불꽃 (겹칠수록 밝아지게 그림)
 function addParticle(x, y, vx, vy, life, size, color, gravity, glow) {
@@ -201,11 +226,13 @@ function updateConfetti(dt) {
 }
 const CONFETTI_COLORS = ["#ffd60a", "#ff3b2f", "#1f7bff", "#4cd964", "#ffffff"];
 
-function showFloater(x, y, text, color) {
-  floaters.push({ x: x, y: y, text: text, color: color, t: 0 });
+// size: 글자 크기 (데미지가 클수록 크게)
+function showFloater(x, y, text, color, size) {
+  floaters.push({ x: x, y: y, text: text, color: color, t: 0, size: size || 30 });
 }
 function shake(time, power) {
   if (!CONFIG.screenShake) return;
+  if (shakeTime > 0 && shakePower * (shakeTime / shakeTotal) > power) return;   // 더 센 흔들림이 진행 중이면 그대로
   shakeTime = time;
   shakeTotal = time;
   shakePower = power;

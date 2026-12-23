@@ -165,6 +165,12 @@ function drawHUD() {
 
 // 이름 + (이긴/깬 라운드 점) + 체력 숫자, 아래에 얇은 체력바. right = 오른쪽 정렬
 function drawPlayerInfo(t, x, right) {
+  ctx.save();
+  if (t.hitFlash > 0) ctx.translate(Math.sin(performance.now() * 0.09) * t.hitFlash * 6, t.hitFlash * 2);   // 맞으면 부르르
+  drawPlayerInfoBody(t, x, right);
+  ctx.restore();
+}
+function drawPlayerInfoBody(t, x, right) {
   const active = isTurnOf(t);
   const dim = state === "play" && phase === "aim" && !active;
   ctx.globalAlpha = dim ? 0.5 : 1;
@@ -395,9 +401,11 @@ function drawPlayScene() {
     drawGuide(aiming);
   }
   for (let i = 0; i < tanks.length; i++) drawTank(tanks[i], tanks[i] === aiming);
+  drawShields();
   drawShell();
   drawParticles();
   drawBlasts();
+  drawImpacts();
   endWorld();
   drawAmbient();
   drawWindStreaks();

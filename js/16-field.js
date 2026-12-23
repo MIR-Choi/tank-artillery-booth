@@ -79,7 +79,7 @@ function updateFieldEvent(dt) {
   if (e.kind === "quake") updateQuake(e, dt);
   if ((e.kind === "vortex" || e.kind === "portal") && e.t > 1.8) e.done = true;
 
-  if (e.done) {
+  if (e.done && !tanks.some(function (t) { return !t.dead && isTankFalling(t); })) {   // 밀려나거나 떨어지는 탱크가 멈춘 뒤에
     fieldEvent = null;
     // 이벤트로 한 편이 모두 부서졌거나 차례인 탱크가 부서졌으면 정리 단계로
     if (turnTank.dead || aliveTanks("blue").length === 0 || aliveTanks("red").length === 0) {
